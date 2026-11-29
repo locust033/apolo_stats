@@ -9,6 +9,44 @@ import { configured, sheetsMeta, readRange, writeRange, clearRange, batchUpdate,
 const JUVENIL = { t: '22', c: '905431657', g: '905431660', team: '905446426' };
 import { get, pool, HEADERS } from './ffcvhttp.mjs';
 // Escudo de cada equipo: se descarga una vez a data/escudos/<cod>.<ext> (lo sirve GitHub Pages junto a la app)
+// Colores de las equipaciones: los del diseño de la federación (hex) o, si no hay, a partir del texto («AZUL Y NEGRO»)
+const COLW = [['azul marino', '#1b2a55'], ['marino', '#1b2a55'], ['azul cielo', '#62b5e5'], ['celeste', '#62b5e5'], ['azulgrana', '#1f4fbf'], ['azul', '#1f4fbf'],
+  ['blanc', '#ffffff'], ['blanqu', '#ffffff'], ['negr', '#16181a'], ['amarill', '#f2c230'], ['roj', '#d4352c'], ['granate', '#7a1f2e'], ['burdeos', '#6e1a2b'], ['grana', '#8b1e2d'],
+  ['verde', '#2d8a4e'], ['naranja', '#ff7a00'], ['morad', '#6b3fa0'], ['violeta', '#6b3fa0'], ['lila', '#a487d3'], ['rosa', '#e86aa6'], ['fucsia', '#d61f83'],
+  ['gris', '#8a8f93'], ['plat', '#c0c4c8'], ['dorad', '#d4a72c'], ['oro', '#d4a72c'], ['marr', '#7b4a2a'], ['turquesa', '#1fb5b0'], ['beige', '#d8c7a0']];
+function textColors(t) {
+  const s = String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); const out = [];
+  let rest = s; for (const [w, c] of COLW) { const i = rest.indexOf(w); if (i >= 0) { out.push([i, c]); rest = rest.slice(0, i) + ' '.repeat(w.length) + rest.slice(i + w.length); } }
+  return out.sort((a, b) => a[0] - b[0]).map(x => x[1]).slice(0, 2);
+}
+function kitColors(r) {
+  return [1, 2].map(n => {
+    const d = (r[`equipacion${n}_diseno`] || [])[0] || {}; const hex = [d.color_camiseta1, d.color_camiseta2].filter(x => /^#[0-9a-f]{6}$/i.test(String(x || '')));
+    if (hex.length) return [hex[0], hex[1] && hex[1].toLowerCase() !== hex[0].toLowerCase() ? hex[1] : ''];
+    const t = textColors((r.equipaciones || [])[n - 1]?.camiseta); return [t[0] || '', t[1] || ''];
+  });
+}
+// Acta resumida (sin fotos) para la ficha de partido
+function writeActa(p, f) {
+  if (!f || !p.codacta) return;
+  const side = s => {
+    const L = s === 'local';
+    const pl = (f[`jugadores_equipo_${s}`] || []).map(j => [String(j.dorsal || ''), String(j.nombre_jugador || '').trim(), String(j.titular) === '1' ? 1 : 0, String(j.capitan) === '1' ? 1 : 0, String(j.portero) === '1' ? 1 : 0, String(j.posicion_jugador_abreviatura || ''), String(j.codjugador || '')]);
+    const staff = [];
+    const add = (rol, v) => { const list = Array.isArray(v) ? v.map(x => x && (x.nombre || x.nombre_tecnico || x.nombre_visible || '')) : [v]; for (const n of list) { const nm = String(n || '').trim(); if (nm && !staff.some(x => x[1] === nm && x[0] === rol)) staff.push([rol, nm]); } };
+    add('Entrenador/a', f[L ? 'entrenador_local' : 'entrenador_visitante']); add('2º entrenador/a', f[L ? 'entrenador2_local' : 'entrenador2_visitante']);
+    add('Delegado/a', f[L ? 'delegadolocal' : 'delegado_visitante']); add('Técnico/a', f[`otros_tecnicos_${s}`]);
+    const goals = (f[`goles_equipo_${s}`] || []).map(g => [+g.minuto || 0, String(g.nombre_jugador || '').trim(), String(g.tipo_gol || '100'), String(g.codjugador || '')]);
+    const cards = (f[`tarjetas_equipo_${s}`] || []).map(c => [+c.minuto || 0, String(c.nombre_jugador || '').trim(), String(c.codigo_tipo_amonestacion) === '100' ? (String(c.segunda_amarilla) === '1' ? 'YY' : 'Y') : 'R', String(c.codjugador || '')]);
+    const subs = (f[`sustituciones_equipo_${s}`] || []).map(x => Object.fromEntries(Object.entries(x).filter(([k, v]) => !/foto/.test(k) && !String(v).startsWith('data:'))));
+    return { cod: String(f[`codigo_equipo_${s}`] || (L ? p.cod_equipo_local : p.cod_equipo_visitante)), name: String(f[`equipo_${s}`] || (L ? p.local : p.visitante)).trim(), esq: String(f[`esquema_${s}`] || ''), g: f[`goles_${s}`], pl, staff, goals, cards, subs };
+  };
+  const a = { c: String(p.codacta), j: p.j, fecha: f.fecha || p.fecha, hora: f.hora || '', campo: String(f.campo || '').trim(),
+    arb: (f.arbitros_partido || []).map(x => [String(x.tipo_arbitro || ''), String(x.nombre_arbitro || '').trim()]), l: side('local'), v: side('visitante') };
+  const file = `data/ffcv/actas/${a.c}.json`, txt = JSON.stringify(a);
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === txt) return;
+  fs.mkdirSync('data/ffcv/actas', { recursive: true }); fs.writeFileSync(file, txt);
+}
 async function crest(cod, url) {
   if (!url) return '';
   const path = String(url).split('?')[0]; const ext = (path.match(/\.(png|jpe?g|gif|webp|svg)$/i) || [, 'png'])[1].toLowerCase();
@@ -51,7 +89,7 @@ async function build({ t: T, c: C, g: G, team: APOLO }) {
     const esc = await crest(String(c.codequipo), c.url_img || imgs.get(String(c.codequipo)));
     rows.push(['C', +c.posicion, String(c.codequipo), c.nombre, +c.jugados || 0, +c.ganados || 0, +c.empatados || 0, +c.perdidos || 0, +c.goles_a_favor || 0, +c.goles_en_contra || 0, +c.puntos || 0, (c.racha_partidos || []).map(r => r.tipo).join(''), esc]);
   }
-  for (const p of done) rows.push(['M', p.j, p.fecha, String(p.cod_equipo_local), String(p.cod_equipo_visitante), p.local, p.visitante, p.resultado.replace(/\s*-\s*/, ' - ')]);
+  for (const p of done) rows.push(['M', p.j, p.fecha, String(p.cod_equipo_local), String(p.cod_equipo_visitante), p.local, p.visitante, p.resultado.replace(/\s*-\s*/, ' - '), String(p.codacta || '')]);
   // calendario del Apolo (todas las jornadas, jugadas o no)
   for (const p of all.filter(p => String(p.cod_equipo_local) === APOLO || String(p.cod_equipo_visitante) === APOLO).sort((a, b) => a.j - b.j))
     rows.push(['K', p.j, p.fecha, p.hora || '', p.local, p.visitante, (p.campo || '').trim(), String(p.codacta || '')]);
@@ -88,6 +126,11 @@ async function build({ t: T, c: C, g: G, team: APOLO }) {
         if (String(c.codigo_tipo_amonestacion) === '100') { x.y++; if (String(c.segunda_amarilla) === '1') x.r++; } else x.r++; }
     }
   }
+  // actas de los partidos jugados (para la ficha de partido de la app): data/ffcv/actas/<codacta>.json
+  for (const { p, f } of fichas) { try { writeActa(p, f); } catch (e) { console.log('Acta', p.codacta, e.message); } }
+  // equipaciones de cada equipo (colores de camiseta: 1ª y 2ª)
+  const kits = await pool((clas.clasificacion || []).map(c => String(c.codequipo)), 3, async cod => ({ cod, r: await get(`api/equipos/ver_equipo.php?codequipo=${cod}`).catch(() => null) }));
+  for (const { cod, r } of kits) if (r) { const k = kitColors(r); rows.push(['Q', cod, k[0][0] || '', k[0][1] || '', k[1][0] || '', k[1][1] || '', String((r.equipaciones || [])[0]?.camiseta || '').trim(), String((r.equipaciones || [])[1]?.camiseta || '').trim()]); }
   for (const c of clas.clasificacion || []) team(c.codequipo, c.nombre).name = c.nombre;
   for (const [cod, t] of teams) {
     rows.push(['T', cod, t.name, t.es.join(',')]);
