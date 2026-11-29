@@ -881,9 +881,45 @@ function standings(mode = 'all', upTo = lastPlayedJ()) {
   return out;
 }
 const formPill = f => `<i class="rpill ${f.r}" title="J${f.j}">${{ w: 'V', d: 'E', l: 'D' }[f.r]}</i>`;
+// ===== RESULTADOS DE CADA JORNADA (todos los partidos del grupo) =====
+const allJ = () => { if (!FFCV_SNAP) return 0; const js = [...FFCV_SNAP.matches, ...(FFCV_SNAP.fix || []), ...FFCV_SNAP.cal].map(x => +x[0]).filter(n => n > 0); return js.length ? Math.max(...js) : 0; };
+function jornadaGames(j) {
+  const g = [];
+  for (const x of FFCV_SNAP.matches) if (x[0] === j) g.push({ d: dmy(x[1]), lc: x[2], vc: x[3], ln: x[4], vn: x[5], sc: scoreOf(x[6]) });
+  for (const x of FFCV_SNAP.fix || []) if (x[0] === j && !/descansa/i.test(x[5] + ' ' + x[6]) && x[3] && x[4]) g.push({ d: dmy(x[1]), hora: x[2], lc: x[3], vc: x[4], ln: x[5], vn: x[6], campo: x[7] });
+  g.sort((a, b) => ((a.d ? +a.d : 9e15) - (b.d ? +b.d : 9e15)) || str(a.hora).localeCompare(str(b.hora)));
+  const playing = new Set(g.flatMap(x => [x.lc, x.vc]));
+  const rest = FFCV_SNAP.clas.filter(c => !playing.has(c[1])).map(c => c[2]);
+  return { games: g, rest };
+}
+function resultsView() {
+  const N = allJ(); if (!N) return '<div class="card"><p class="muted">Todavía no hay jornadas.</p></div>';
+  const j = Math.min(Math.max(1, S.ui.resJ || lastPlayedJ() || 1), N);
+  const { games, rest } = jornadaGames(j); const us = ourCod();
+  const dayName = d => d ? ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3) : '';
+  const done = games.filter(x => x.sc).length;
+  const nav = `<div class="jnav"><button class="btn icon" data-act="resJ" data-v="${j - 1}" ${j <= 1 ? 'disabled' : ''} aria-label="Jornada anterior">‹</button>
+    <select class="resj" data-act-change="resJ">${Array.from({ length: N }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === j ? 'selected' : ''}>Jornada ${n}</option>`).join('')}</select>
+    <button class="btn icon" data-act="resJ" data-v="${j + 1}" ${j >= N ? 'disabled' : ''} aria-label="Jornada siguiente">›</button></div>`;
+  const side = (cod, name, cls) => `<span class="rteam ${cls} ${cod === us ? 'us' : ''}" data-act="clasTeam" data-v="${esc(cod)}">${cls === 'l' ? `<b>${esc(title(name))}</b>${crestHtml(name)}` : `${crestHtml(name)}<b>${esc(title(name))}</b>`}</span>`;
+  const rows = games.map(x => {
+    const mine = x.lc === us || x.vc === us; let cls = '';
+    if (x.sc && mine) { const [a, b] = x.lc === us ? x.sc : [x.sc[1], x.sc[0]]; cls = a > b ? 'w' : a === b ? 'd' : 'l'; }
+    const mid = x.sc ? `<span class="rsc ${cls}">${x.sc[0]}<i>-</i>${x.sc[1]}</span>` : `<span class="rsc pend">${esc(x.hora || '—')}</span>`;
+    return `<div class="rgame ${mine ? 'mine' : ''}"><div class="rmeta"><span class="cap1">${esc(dayName(x.d))}</span>${!x.sc && x.campo ? ` · ${esc(title(lugarFmt(x.campo)))}` : ''}</div>
+      <div class="rline">${side(x.lc, x.ln, 'l')}${mid}${side(x.vc, x.vn, 'v')}</div></div>`;
+  }).join('');
+  return `${nav}<div class="card rescard"><div class="eyebrow">${done === games.length && games.length ? 'Jornada terminada' : done ? `${done} de ${games.length} partidos jugados` : 'Por jugar'}</div>${rows || '<p class="muted small">Sin partidos en esta jornada.</p>'}
+    ${rest.length ? `<p class="rrest muted small">Descansa: <b>${rest.map(n => esc(title(n))).join(', ')}</b></p>` : ''}</div>
+    <p class="muted small center">Toca un equipo para ver su ficha. Los resultados en color son los vuestros.</p>`;
+}
 function clasView() {
   if (!FFCV_SNAP || !FFCV_SNAP.clas.length) return `<section class="pad"><div class="card"><h3 class="h3">Sin clasificación</h3><p class="muted">La clasificación sale de la federación. Conecta el Excel de tu equipo en Ajustes y espera a que se descarguen sus datos.</p></div></section>`;
   if (S.ui.clasTeam && FFCV_SNAP.clas.some(c => c[1] === S.ui.clasTeam)) return clasTeamView(S.ui.clasTeam);
+  const cv = S.ui.clasView || 'tabla';
+  const top = `<div class="seg wide clastabs">${[['tabla', 'Clasificación'], ['res', 'Resultados']].map(([v, l]) => `<button class="${cv === v ? 'on' : ''}" data-act="clasView" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="clasfoot"><span class="muted small">Federación: ${ffcvAge()}</span><button class="calref" data-act="calRefresh" ${UI.calBusy ? 'disabled' : ''}>${UI.calBusy ? ballSpin() + ' Actualizando' : '↻ Actualizar'}</button></div>`;
+  if (cv === 'res') return `<section class="pad">${top}${resultsView()}</section>`;
   const lastJ = lastPlayedJ(); const mode = S.ui.clasMode || 'all'; const upTo = Math.min(S.ui.clasJ || lastJ, lastJ);
   const rows = standings(mode, upTo);
   const sk = S.ui.clasSort || 'pos', dir = S.ui.clasDir || 1;
@@ -892,7 +928,7 @@ function clasView() {
   const th = (k, l, cls = '') => `<th class="${cls} ${sk === k ? 'on' : ''}" data-act="clasSort" data-k="${k}">${l}${sk === k ? `<i>${dir === 1 ? '▾' : '▴'}</i>` : ''}</th>`;
   const us = ourCod();
   const jSel = `<select class="clasj" data-act-change="clasJ">${Array.from({ length: lastJ }, (_, i) => lastJ - i).map(j => `<option value="${j}" ${j === upTo ? 'selected' : ''}>${j === lastJ ? `Jornada ${j} (actual)` : `Jornada ${j}`}</option>`).join('')}</select>`;
-  return `<section class="pad">
+  return `<section class="pad">${top}
     <div class="seg wide clasmode">${[['all', 'General'], ['home', 'En casa'], ['away', 'Fuera']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="clasMode" data-v="${v}">${l}</button>`).join('')}</div>
     <div class="clasbar"><span class="muted small">Hasta la</span>${jSel}</div>
     <div class="card ctable"><div class="tscroll"><table class="clas">
@@ -901,7 +937,7 @@ function clasView() {
         <td class="stk"><div class="stkin"><span class="pos">${t.pos}</span>${crestHtml(t.name)}</div></td><td class="nm">${esc(title(t.name))}</td><td class="pts"><b>${t.pts}</b></td>
         <td>${t.pj}</td><td>${t.g}</td><td>${t.e}</td><td>${t.p}</td><td>${t.gf}</td><td>${t.gc}</td><td>${t.dg > 0 ? '+' : ''}${t.dg}</td>
         <td class="frm"><div class="frmin">${t.form.map(formPill).join('') || '<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div></div>
-    <p class="muted small center">${mode === 'all' ? '' : `Solo los partidos ${mode === 'home' ? 'en casa' : 'fuera'}. `}Toca un equipo para ver su calendario, plantilla y estadísticas. Toca una columna para ordenar. Datos de la FFCV: ${ffcvAge()}.</p></section>`;
+    <p class="muted small center">${mode === 'all' ? '' : `Solo los partidos ${mode === 'home' ? 'en casa' : 'fuera'}. `}Toca un equipo para ver su calendario, plantilla y estadísticas. Toca una columna para ordenar.</p></section>`;
 }
 // Calendario y resultados de un equipo (jugados y por jugar)
 function teamFixtures(cod) {
@@ -2118,6 +2154,8 @@ const ACT = {
   noop() {},
   calToggle() { if (S.ui.tab === 'cal') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'cal'; S.ui.calMonth = calStartMonth(); } persist(); render(); window.scrollTo(0, 0); },
   clasToggle() { if (S.ui.tab === 'clas') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = null; } persist(); render(); window.scrollTo(0, 0); },
+  clasView(el) { S.ui.clasView = el.dataset.v; persist(); render(); },
+  resJ(el) { S.ui.resJ = +el.dataset.v; persist(); render(); },
   clasMode(el) { S.ui.clasMode = el.dataset.v; persist(); render(); },
   clasSort(el) { const k = el.dataset.k; if (S.ui.clasSort === k) S.ui.clasDir = -(S.ui.clasDir || 1); else { S.ui.clasSort = k; S.ui.clasDir = 1; } persist(); render(); },
   clasTeam(el) { if (!el.dataset.v) return; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); window.scrollTo(0, 0); },
@@ -2486,6 +2524,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('focusin', ev => { if (ev.target.dataset && ev.target.dataset.locked) { ev.target.blur(); ACT.unlock(); } });
 document.addEventListener('change', ev => {
+  if (ev.target.dataset && ev.target.dataset.actChange === 'resJ') { S.ui.resJ = +ev.target.value; persist(); render(); return; }
   if (ev.target.dataset && ev.target.dataset.actChange === 'clasJ') { const j = +ev.target.value; S.ui.clasJ = j >= lastPlayedJ() ? null : j; persist(); render(); return; }
   if (ev.target.dataset && ev.target.dataset.bind === 'formationText') { const m = cur(); if (m) applyFormationText(m); }
   const el = ev.target;
