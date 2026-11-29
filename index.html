@@ -2713,8 +2713,8 @@ function scoutView(forceCod = null, embedded = false, noRes = false) {
     ${cards.length ? `<ul class="plist2">${cards.map(p => row(p, `${p.y ? `<span class="tc">${IC.card('Y')}${p.y}</span>` : ''}${p.r ? `<span class="tc">${IC.card('R')}${p.r}</span>` : ''}`)).join('')}</ul>` : '<p class="muted small">Sin tarjetas en las actas.</p>'}</div>
   <div class="card"><div class="eyebrow">Once más habitual</div>
     <ul class="plist2">${eleven.map(p => row(p, `<small class="muted">${p.ti}/${res.length} titular</small>${p.c ? ' <i class="cap inl">C</i>' : ''}`)).join('')}</ul></div>
-  <div class="card"><div class="eyebrow">Contra los mismos rivales</div>
-    ${common.length ? `<ul class="clist">${common.map(x => `<li><b>${esc(title(x.name))}</b><span>Nosotras ${x.us.map(r => `${pill(r.r)}${r.gf}-${r.ga}`).join(' ')}</span><span>${esc(title(t[2]).replace(/^[A-Z]\.[A-Z]\.(?:[A-Z]\.)?\s*/i, ''))} ${x.them.map(r => `${pill(r.r)}${r.gf}-${r.ga}`).join(' ')}</span></li>`).join('')}</ul>` : '<p class="muted small">Todavía no hay rivales en común.</p>'}</div>
+  ${cod === ourCod() ? '' : `<div class="card"><div class="eyebrow">Contra los mismos rivales</div>
+    ${common.length ? `<ul class="clist">${common.map(x => `<li><b>${esc(title(x.name))}</b><span>Nosotras ${x.us.map(r => `${pill(r.r)}${r.gf}-${r.ga}`).join(' ')}</span><span>${esc(title(t[2]).replace(/^[A-Z]\.[A-Z]\.(?:[A-Z]\.)?\s*/i, ''))} ${x.them.map(r => `${pill(r.r)}${r.gf}-${r.ga}`).join(' ')}</span></li>`).join('')}</ul>` : '<p class="muted small">Todavía no hay rivales en común.</p>'}</div>`}
   <p class="muted small center">Datos de las actas y clasificación de la FFCV a ${esc(new Date(FFCV_SNAP.at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }))}. Pídeme en el chat que los actualice.</p>`;
 }
 
