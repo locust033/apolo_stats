@@ -682,6 +682,11 @@ button.matchup.tappick:active { opacity: .6; }
 .tprow.on { border-color: var(--good); background: color-mix(in srgb, var(--good) 8%, var(--card)); }
 .tpok { color: var(--good); } .tpok .ic { width: 22px; height: 22px; }
 
+.trow > span { display: grid; gap: 2px; }
+.trow > span b { font-weight: 700; }
+.trow > span small { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.tprow .tcat { display: block; font-size: 14px; font-weight: 700; color: var(--ink); margin: 1px 0; }
+
 </style>
 </head>
 <body>
@@ -2201,7 +2206,8 @@ function jornadaRail() {
 }
 // ===== INICIO DE LA PESTAÑA PARTIDO: elegir jornada =====
 function homeTop() {
-  const t = ffcvCfg() && ffcvCfg().name ? title(ffcvCfg().name).replace(/^[A-Z]\.[A-Z]\.\s*/i, '') : '';
+  // los dos equipos son «Apolo 'A'»: arriba basta con la categoría (Juvenil, Amateur…)
+  const t = catOf(ffcvCfg()) || (ffcvCfg() && ffcvCfg().name ? title(ffcvCfg().name).replace(/^[A-Z]\.[A-Z]\.\s*/i, '') : '');
   const many = teamsList().length > 1;
   return `<header class="top">${many ? '<button class="matchup tappick" data-act="teamPicker" aria-label="Cambiar de equipo">' : '<div class="matchup">'}<span class="us">Jornadas</span>${t ? `<span class="vs">${esc(t)}</span>` : ''}${many ? '</button>' : '</div>'}${mcpState === 'none' ? '<button class="sync dirty" data-act="signin">Entrar con Google</button>' : ''}${calBtn()}${clasBtn()}</header>`
     + (UI.err.auth ? `<div class="banner err">${esc(UI.err.auth)}</div>` : '') + (UI.err.ffcv ? `<div class="banner err">${esc(UI.err.ffcv)}</div>` : '');
@@ -3052,9 +3058,15 @@ async function buildTeamExcel(manual = false) {
 const PROFILE_KEYS = ['sheets', 'current', 'matches', 'extrasPool', 'stats'];
 const PROFILE_SETTINGS = ['sid', 'sheetTitle', 'captains', 'capMode', 'half', 'legacy', 'ffcv', 'build', 'hasAvisos', 'hasFfcvTab', 'hasApp'];
 function profileSnapshot() { const o = { settings: {} }; for (const k of PROFILE_KEYS) o[k] = S[k]; for (const k of PROFILE_SETTINGS) if (S.settings[k] !== undefined) o.settings[k] = S.settings[k]; return o; }
+// Cómo se llama un equipo en la app: el nombre de la federación y su categoría (Juvenil, Amateur…)
+function catOf(cfg) {
+  const c = noacc(str(cfg && cfg.comp)).toLowerCase(); if (!c) return '';
+  return /juvenil/.test(c) ? 'Juvenil' : /cadet/.test(c) ? 'Cadete' : /infantil/.test(c) ? 'Infantil' : /alevin/.test(c) ? 'Alevín' : /prebenjamin/.test(c) ? 'Prebenjamín' : /benjamin/.test(c) ? 'Benjamín' : /veteran/.test(c) ? 'Veteranas' : 'Amateur';
+}
+const teamName = st => (st && st.ffcv && st.ffcv.name) ? title(st.ffcv.name) : ((st && st.sheetTitle) || 'Equipo');
 function teamsList() {
-  const l = Object.entries(S.profiles || {}).map(([id, p]) => ({ id, title: (p.settings && p.settings.sheetTitle) || 'Excel', fed: /^ffcv:/.test(id) }));
-  if (sid()) l.push({ id: sid(), title: S.settings.sheetTitle || 'Excel conectado', active: true, fed: fedOnly() });
+  const l = Object.entries(S.profiles || {}).map(([id, p]) => ({ id, title: teamName(p.settings), cat: catOf((p.settings || {}).ffcv), fed: /^ffcv:/.test(id) }));
+  if (sid()) l.push({ id: sid(), title: teamName(S.settings), cat: catOf(S.settings.ffcv), active: true, fed: fedOnly() });
   return l.sort((a, b) => a.title.localeCompare(b.title, 'es'));
 }
 function activateProfile(id, fresh = null, dropCurrent = false, msg = null) {
@@ -3082,9 +3094,9 @@ function teamsBlock() {
   const l = teamsList();
   const lock = `<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
   return `<div class="fld"><span>Equipo</span>
-    ${l.length > 1 ? `<select class="teamsel">${l.map(t => `<option value="${esc(t.id)}" ${t.active ? 'selected' : ''}>${esc(t.title)}${t.fed ? ' · sin Excel' : ''}</option>`).join('')}</select>`
-      : `<div class="locked">${lock}<b>${esc(S.settings.sheetTitle || 'Excel conectado')}</b></div>`}</div>
-    <div class="tlist"><div class="eyebrow">Equipos en la app</div>${l.map(t => `<div class="trow"><span>${esc(t.title)}${t.fed ? ' <em class="fed">sin Excel</em>' : ''}${t.active ? ' <em>en uso</em>' : ''}</span><button class="link danger small" data-act="askRemoveTeam" data-id="${esc(t.id)}">Quitar</button></div>`).join('')}</div>
+    ${l.length > 1 ? `<select class="teamsel">${l.map(t => `<option value="${esc(t.id)}" ${t.active ? 'selected' : ''}>${esc(t.title)}${t.cat ? ' · ' + esc(t.cat) : ''}${t.fed ? ' (sin Excel)' : ''}</option>`).join('')}</select>`
+      : `<div class="locked">${lock}<b>${esc(teamName(S.settings))}${catOf(S.settings.ffcv) ? ' · ' + esc(catOf(S.settings.ffcv)) : ''}</b></div>`}</div>
+    <div class="tlist"><div class="eyebrow">Equipos en la app</div>${l.map(t => `<div class="trow"><span><b>${esc(t.title)}${t.active ? ' <em>en uso</em>' : ''}</b><small>${[t.cat, t.fed ? 'Sin Excel · solo federación' : 'Con Excel'].filter(Boolean).join(' · ')}</small></span><button class="link danger small" data-act="askRemoveTeam" data-id="${esc(t.id)}">Quitar</button></div>`).join('')}</div>
     <div class="acts"><button class="btn" data-act="addTeam">+ Añadir otro equipo</button></div>`;
 }
 
@@ -3185,7 +3197,7 @@ function renderSheet() {
   if (s && s.type === 'calmonth') return renderCalMonths(root);
   if (s && s.type === 'teampick') {
     root.classList.add('open');
-    const body = `<div class="tpick">${teamsList().sort((a, b) => a.title.localeCompare(b.title, 'es')).map(t => `<button class="tprow ${t.active ? 'on' : ''}" data-act="teamPickGo" data-id="${esc(t.id)}"><span><b>${esc(t.title)}</b>${t.fed ? '<small>Sin Excel · solo federación</small>' : '<small>Con Excel</small>'}</span>${t.active ? `<i class="tpok">${IC.check2}</i>` : ''}</button>`).join('')}</div>`;
+    const body = `<div class="tpick">${teamsList().sort((a, b) => a.title.localeCompare(b.title, 'es') || (a.cat || '').localeCompare(b.cat || '', 'es')).map(t => `<button class="tprow ${t.active ? 'on' : ''}" data-act="teamPickGo" data-id="${esc(t.id)}"><span><b>${esc(t.title)}</b>${t.cat ? `<span class="tcat">${esc(t.cat)}</span>` : ''}<small>${t.fed ? 'Sin Excel · solo federación' : 'Con Excel'}</small></span>${t.active ? `<i class="tpok">${IC.check2}</i>` : ''}</button>`).join('')}</div>`;
     root.innerHTML = `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div><div class="ph"><h3>Equipo</h3><button class="x" data-act="close" aria-label="Cerrar">×</button></div><div class="pb">${body}</div></div>`;
     return;
   }
@@ -3441,7 +3453,7 @@ const ACT = {
   askRemoveTeam(el) {
     const id = el.dataset.id || sid(); const active = id === sid();
     const p = active ? { settings: S.settings, matches: S.matches } : (S.profiles || {})[id]; if (!p) return;
-    const name = (p.settings && p.settings.sheetTitle) || 'este Excel';
+    const name = teamName(p.settings) + (catOf((p.settings || {}).ffcv) ? ' · ' + catOf(p.settings.ffcv) : '');
     const dirty = Object.values(p.matches || {}).filter(m => m.dirty).length;
     const last = teamsList().length === 1;
     UI.removeId = id;
@@ -3746,6 +3758,10 @@ const ballSpin = (cls = '') => `<span class="ballspin ${cls}" aria-hidden="true"
 // Mientras gira el balón se lee todo del Excel y de la federación; al terminar, disparo a la escuadra del logo y fundido.
 const splashMsg = t => { const e = document.querySelector('#splash .sp-msg'); if (e) e.textContent = t; };
 // Pantalla de carga otra vez (al conectar o cambiar de Excel): se crea de nuevo y entra con un fundido
+// Color de la franja de arriba del iPhone (meta theme-color): verde mientras se ve la pantalla de carga
+const THEME0 = [...document.querySelectorAll('meta[name="theme-color"]')].map(m => m.getAttribute('content'));
+function splashTheme(on) { document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => m.setAttribute('content', on ? '#22603b' : (THEME0[i] || '#eef1ea'))); }
+if (document.getElementById('splash')) splashTheme(true); // arranque en frío
 function splashShow(msg = 'Cargando…') {
   let sp = $('#splash');
   if (sp && sp.classList.contains('out')) { sp.id = ''; sp = null; } // la anterior aún se está yendo: se deja ir y se pone una nueva
@@ -3753,6 +3769,7 @@ function splashShow(msg = 'Cargando…') {
     sp = document.createElement('div'); sp.id = 'splash';
     sp.innerHTML = `<div class="sp-ball">${BALL_SVG}</div><p class="sp-msg"></p>`;
     document.body.prepend(sp);
+    splashTheme(true);
     try { sp.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); } catch (e) {}
   }
   splashMsg(msg);
@@ -3766,7 +3783,7 @@ async function splashRun(work) {
   const ball = sp.querySelector('.sp-ball');
   splashMsg('');
   try { ball.style.animation = 'none'; await ball.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-26px) scale(1.06)', offset: .45 }, { transform: 'translateY(0) scale(.9)' }], { duration: 420, easing: 'ease-out' }).finished; } catch (e) {}
-  sp.classList.add('out');
+  sp.classList.add('out'); splashTheme(false);
   setTimeout(() => sp.remove(), 550);
 }
 // si la app vuelve después de un buen rato en segundo plano (y no hay directo), se recarga entera, como recién abierta
