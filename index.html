@@ -1523,7 +1523,7 @@ function applyFfcv(m, force = false) {
   if (force || sameDay) { vals.fecha = fecha; vals.hora = f.hora; }
   let ch = false;
   for (const k of Object.keys(vals)) if (vals[k] && (force || !str(m.info[k])) && m.info[k] !== vals[k]) { m.info[k] = vals[k]; ch = true; }
-  if (ch) m.dirty = true;
+  if (ch) m.autoFill = true; // relleno automático: no cuenta como cambio sin guardar
   return ch;
 }
 // Copias guardadas en el móvil por versiones anteriores de la app
@@ -1624,7 +1624,7 @@ function prefillRival(m) {
   if (!str(m.rival.formation)) {
     const cnt = r.team.es.reduce((o, e) => (o[e] = (o[e] || 0) + 1, o), {});
     const es = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
-    if (es) { m.rival.formation = es[0].replace(/-/g, '.'); m.dirty = true; changed = true; }
+    if (es) { m.rival.formation = es[0].replace(/-/g, '.'); m.autoFill = true; changed = true; }
   }
   const hide = (S.rivalHide || {})[m.sheetId] || [];
   const have = new Set(m.rival.players.map(rpKey));
@@ -1733,7 +1733,7 @@ async function saveToSheet(m) {
     // refrescar resumen de estadísticas de esta hoja
     try { const rows2 = await readRows(t); S.stats.sums[m.sheetId] = summarize(sheetById(m.sheetId) || { id: m.sheetId, title: t }, parseLayout(rows2), awayOf(t)); } catch (e) {}
     for (const p of m.roster) if (p.extra && !S.extrasPool.some(x => up(x.name) === up(p.name))) S.extrasPool.push({ name: p.name, dorsal: p.dorsal });
-    m.dirty = false; m.savedAt = Date.now(); m.seed = false;
+    m.dirty = false; m.autoFill = false; m.savedAt = Date.now(); m.seed = false;
     UI.sync = 'ok'; UI.syncMsg = 'Guardado en el Excel';
     persist();
   } catch (e) {
@@ -1814,7 +1814,7 @@ async function loadStats(force = false) {
   if (FFCV_SNAP == null) await loadFfcv();
   S.stats.at = Date.now(); UI.statsProgress = null;
   if (fails) UI.err.stats = `${fails} hoja${fails > 1 ? 's' : ''} con un formato que no reconozco.`;
-  { const m = cur(); if (m && autoCaptain(m)) m.dirty = true; }
+  { const m = cur(); if (m && autoCaptain(m)) m.autoFill = true; }
   persist(); render();
 }
 
@@ -3396,7 +3396,7 @@ const ACT = {
   editStatsOn() { const m = cur(); (UI.editStats = UI.editStats || {})[m.sheetId] = true; closeSheet(); render(); },
   editStatsOff() { const m = cur(); if (UI.editStats) delete UI.editStats[m.sheetId]; render(); },
   setCapSum(el) { const m = cur(); m.captain = m.captain === el.dataset.id ? null : el.dataset.id; m.capManual = true; touch(m); },
-  capModeSet(el) { S.settings.capMode = el.dataset.v; saveAppConfig(); const m = cur(); if (m && autoCaptain(m)) m.dirty = true; persist(); render(); },
+  capModeSet(el) { S.settings.capMode = el.dataset.v; saveAppConfig(); const m = cur(); if (m && autoCaptain(m)) m.autoFill = true; persist(); render(); },
   capAuto() { const m = cur(); m.capManual = false; touch(m); },
   suggestOnce() {
     const m = cur(); const F = FORMATIONS[m.formation] || FORMATIONS[DEFAULT_FORMATION];
@@ -3711,7 +3711,7 @@ document.addEventListener('change', ev => {
   if (ev.target.dataset && ev.target.dataset.bind === 'formationText') { const m = cur(); if (m) applyFormationText(m); }
   const el = ev.target;
   if (el.classList && el.classList.contains('teamsel')) { ACT.teamPick(el); return; }
-  if (el.dataset && el.dataset.capord) { const o = [...captainsOrder()]; o[+el.dataset.capord] = el.value ? up(el.value) : ''; S.settings.captains = o.filter(Boolean); saveAppConfig(); const m = cur(); if (m && autoCaptain(m)) m.dirty = true; persist(); render(); return; }
+  if (el.dataset && el.dataset.capord) { const o = [...captainsOrder()]; o[+el.dataset.capord] = el.value ? up(el.value) : ''; S.settings.captains = o.filter(Boolean); saveAppConfig(); const m = cur(); if (m && autoCaptain(m)) m.autoFill = true; persist(); render(); return; }
   const k = el.dataset && el.dataset.av; if (!k) return;
   if (k === 'martesOn') AV.cfg.martes = el.checked ? (AV.cfg.martes || '10:00') : '';
   else if (k === 'partido') AV.cfg.partido = el.checked ? '1' : '0';
