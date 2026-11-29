@@ -745,3 +745,9 @@ button.matchup.tappick:active { opacity: .6; }
 .tcards { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
 .tcards span { width: 6px; }
 .tcards .cardic { flex: none; }
+
+.clastop { display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px; }
+.clastop .clastabs { flex: 1; margin: 0; }
+.refbtn { flex: none; width: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font-size: 20px; font-weight: 800; color: var(--ink); display: grid; place-items: center; }
+.refbtn .ballspin { width: 18px; height: 18px; }
+.refbtn:disabled { opacity: .7; }

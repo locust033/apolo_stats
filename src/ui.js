@@ -1046,9 +1046,10 @@ function clasView() {
   if (S.ui.acta) return actaView(S.ui.acta);
   if (S.ui.clasTeam && FFCV_SNAP.clas.some(c => c[1] === S.ui.clasTeam)) return clasTeamView(S.ui.clasTeam);
   const cv = S.ui.clasView || 'tabla';
-  const top = `<div class="seg wide clastabs">${[['tabla', 'Clasificación'], ['res', 'Resultados']].map(([v, l]) => `<button class="${cv === v ? 'on' : ''}" data-act="clasView" data-v="${v}">${l}</button>`).join('')}</div>
-    <div class="clasfoot"><span class="muted small">Federación: ${ffcvAge()}</span><button class="calref" data-act="calRefresh" ${UI.calBusy ? 'disabled' : ''}>${UI.calBusy ? ballSpin() + ' Actualizando' : '↻ Actualizar'}</button></div>`;
-  if (cv === 'res') return `<section class="pad">${top}${resultsView()}</section>`;
+  const top = `<div class="clastop"><div class="seg wide clastabs">${[['tabla', 'Clasificación'], ['res', 'Resultados']].map(([v, l]) => `<button class="${cv === v ? 'on' : ''}" data-act="clasView" data-v="${v}">${l}</button>`).join('')}</div>
+    <button class="refbtn" data-act="calRefresh" ${UI.calBusy ? 'disabled' : ''} aria-label="Actualizar con la federación" title="Actualizar con la federación">${UI.calBusy ? ballSpin() : '↻'}</button></div>`;
+  const age = `<p class="muted small center">Datos de la federación: ${ffcvAge()}.</p>`;
+  if (cv === 'res') return `<section class="pad">${top}${resultsView()}${age}</section>`;
   const lastJ = lastPlayedJ(); const mode = S.ui.clasMode || 'all'; const upTo = Math.min(S.ui.clasJ || lastJ, lastJ);
   const rows = standings(mode, upTo);
   const sk = S.ui.clasSort || 'pos', dir = S.ui.clasDir || 1;
@@ -1066,7 +1067,7 @@ function clasView() {
         <td class="stk"><div class="stkin"><span class="pos">${t.pos}</span>${crestHtml(t.name)}</div></td><td class="nm">${esc(title(t.name))}</td><td class="pts"><b>${t.pts}</b></td>
         <td>${t.pj}</td><td>${t.g}</td><td>${t.e}</td><td>${t.p}</td><td>${t.gf}</td><td>${t.gc}</td><td>${t.dg > 0 ? '+' : ''}${t.dg}</td>
         <td class="frm"><div class="frmin">${t.form.map(formPill).join('') || '<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div></div>
-    <p class="muted small center">${mode === 'all' ? '' : `Solo los partidos ${mode === 'home' ? 'en casa' : 'fuera'}. `}Toca un equipo para ver su calendario, plantilla y estadísticas. Toca una columna para ordenar.</p></section>`;
+    <p class="muted small center">${mode === 'all' ? '' : `Solo los partidos ${mode === 'home' ? 'en casa' : 'fuera'}. `}Toca un equipo para ver su calendario, plantilla y estadísticas. Toca una columna para ordenar.</p>${age}</section>`;
 }
 // Calendario y resultados de un equipo (jugados y por jugar)
 function teamFixtures(cod) {
