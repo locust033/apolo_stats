@@ -598,3 +598,49 @@ nav.bottom button.on .ic { color: var(--accent); }
 .oncepitch .tok { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .oncepitch .tok.moving { z-index: 5; transform: translate(-50%, -50%) scale(1.12); transition: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
 .oncepitch .pitch.dragging .tok:not(.moving) { opacity: .75; }
+
+/* clasificación */
+.top .calbtn + .calbtn { margin-left: 6px; }
+.clasmode { margin-bottom: 10px; }
+.clasbar { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; }
+.clasbar select { flex: 1; max-width: 230px; padding: 8px 10px; font-weight: 700; }
+.ctable { padding: 0; overflow: hidden; }
+.tscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.clas { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 14px; }
+table.clas th, table.clas td { padding: 9px 8px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--line); background: var(--card); }
+table.clas th { font-size: 11.5px; font-weight: 800; color: var(--muted); letter-spacing: .03em; text-transform: uppercase; cursor: pointer; user-select: none; position: relative; }
+table.clas th.on { color: var(--ink); }
+table.clas th i { font-style: normal; font-size: 10px; margin-left: 2px; }
+table.clas tbody tr:last-child td { border-bottom: 0; }
+table.clas .stk { position: sticky; left: 0; z-index: 2; text-align: left; padding-left: 10px; padding-right: 6px; box-shadow: 1px 0 0 var(--line), 6px 0 8px -6px rgba(0,0,0,.18); }
+table.clas .stkin { display: flex; align-items: center; gap: 8px; min-width: 58px; }
+table.clas td.stk .pos { width: 20px; text-align: right; font-family: var(--display); font-weight: 800; font-size: 15px; }
+table.clas td.stk .crest { width: 30px; height: 30px; }
+table.clas .nm { text-align: left; font-weight: 700; padding-left: 10px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+table.clas td.pts b { font-family: var(--display); font-size: 16px; }
+table.clas th.pts, table.clas td.pts { background: color-mix(in srgb, var(--line) 35%, var(--card)); }
+table.clas .frmin { display: flex; gap: 3px; padding-right: 4px; }
+table.clas td.frm .rpill { width: 18px; height: 18px; font-size: 10px; }
+table.clas tr.us td { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+table.clas tr.us td.pts { background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
+table.clas tbody tr { cursor: pointer; }
+.link.back { display: inline-block; margin: 0 0 10px; font-weight: 700; }
+.teamhead .tiles { margin-top: 12px; }
+.teamhead .sumline { margin-top: 10px; }
+.h3.sect { margin: 18px 4px 8px; }
+
+/* empate en amarillo */
+.rpill.d { background: #e8b21a; color: #3a2c00; }
+.teamhead .tiles { grid-template-columns: repeat(3, 1fr); }
+
+/* cabecera del partido compacta */
+.top.tight { gap: 6px; }
+.top.tight .matchup { font-size: 18px; gap: 5px; min-width: 0; flex: 1; }
+.top.tight { padding-left: 12px; padding-right: 12px; }
+.top .sync.ico { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 12px; flex: none; max-width: none; }
+.top .sync.ico .ic { width: 20px; height: 20px; }
+.top .sync.ico .ballspin { width: 18px; height: 18px; }
+.top.tight .calbtn, .top.tight .homebtn { width: 36px; height: 36px; }
+.top.tight .calbtn .ic { width: 20px; height: 20px; }
+.top.tight .calbtn + .calbtn { margin-left: 0; }
+.top.tight .sync + .calbtn, .top.tight .matchup + .calbtn { margin-left: 0; }

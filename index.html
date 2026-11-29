@@ -619,6 +619,52 @@ nav.bottom button.on .ic { color: var(--accent); }
 .oncepitch .tok.moving { z-index: 5; transform: translate(-50%, -50%) scale(1.12); transition: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
 .oncepitch .pitch.dragging .tok:not(.moving) { opacity: .75; }
 
+/* clasificación */
+.top .calbtn + .calbtn { margin-left: 6px; }
+.clasmode { margin-bottom: 10px; }
+.clasbar { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; }
+.clasbar select { flex: 1; max-width: 230px; padding: 8px 10px; font-weight: 700; }
+.ctable { padding: 0; overflow: hidden; }
+.tscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.clas { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 14px; }
+table.clas th, table.clas td { padding: 9px 8px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--line); background: var(--card); }
+table.clas th { font-size: 11.5px; font-weight: 800; color: var(--muted); letter-spacing: .03em; text-transform: uppercase; cursor: pointer; user-select: none; position: relative; }
+table.clas th.on { color: var(--ink); }
+table.clas th i { font-style: normal; font-size: 10px; margin-left: 2px; }
+table.clas tbody tr:last-child td { border-bottom: 0; }
+table.clas .stk { position: sticky; left: 0; z-index: 2; text-align: left; padding-left: 10px; padding-right: 6px; box-shadow: 1px 0 0 var(--line), 6px 0 8px -6px rgba(0,0,0,.18); }
+table.clas .stkin { display: flex; align-items: center; gap: 8px; min-width: 58px; }
+table.clas td.stk .pos { width: 20px; text-align: right; font-family: var(--display); font-weight: 800; font-size: 15px; }
+table.clas td.stk .crest { width: 30px; height: 30px; }
+table.clas .nm { text-align: left; font-weight: 700; padding-left: 10px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+table.clas td.pts b { font-family: var(--display); font-size: 16px; }
+table.clas th.pts, table.clas td.pts { background: color-mix(in srgb, var(--line) 35%, var(--card)); }
+table.clas .frmin { display: flex; gap: 3px; padding-right: 4px; }
+table.clas td.frm .rpill { width: 18px; height: 18px; font-size: 10px; }
+table.clas tr.us td { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+table.clas tr.us td.pts { background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
+table.clas tbody tr { cursor: pointer; }
+.link.back { display: inline-block; margin: 0 0 10px; font-weight: 700; }
+.teamhead .tiles { margin-top: 12px; }
+.teamhead .sumline { margin-top: 10px; }
+.h3.sect { margin: 18px 4px 8px; }
+
+/* empate en amarillo */
+.rpill.d { background: #e8b21a; color: #3a2c00; }
+.teamhead .tiles { grid-template-columns: repeat(3, 1fr); }
+
+/* cabecera del partido compacta */
+.top.tight { gap: 6px; }
+.top.tight .matchup { font-size: 18px; gap: 5px; min-width: 0; flex: 1; }
+.top.tight { padding-left: 12px; padding-right: 12px; }
+.top .sync.ico { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 12px; flex: none; max-width: none; }
+.top .sync.ico .ic { width: 20px; height: 20px; }
+.top .sync.ico .ballspin { width: 18px; height: 18px; }
+.top.tight .calbtn, .top.tight .homebtn { width: 36px; height: 36px; }
+.top.tight .calbtn .ic { width: 20px; height: 20px; }
+.top.tight .calbtn + .calbtn { margin-left: 0; }
+.top.tight .sync + .calbtn, .top.tight .matchup + .calbtn { margin-left: 0; }
+
 </style>
 </head>
 <body>
@@ -1299,13 +1345,16 @@ async function writeVals(range, values) { return call('update_values', { range, 
 
 // ---- Datos de la federación, guardados en la pestaña oculta "FFCV" del Excel ----
 function parseFfcvRows(rows) {
-  const s = { at: '', clas: [], matches: [], sanc: [], teams: [], cal: [] };
+  const s = { at: '', clas: [], matches: [], sanc: [], teams: [], cal: [], fix: [] };
+  // la jornada a veces llega con formato de fecha (celda con formato antiguo): 1900-01-04 = 5
+  const toJ = v => { const m = str(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 864e5) : +v; };
   for (const r of rows || []) {
     const k = r[0], v = r.slice(1);
     if (k === 'at') s.at = v[0];
     else if (k === 'C') s.clas.push([+v[0], str(v[1]), str(v[2]), +v[3], +v[4], +v[5], +v[6], +v[7], +v[8], +v[9], str(v[10]), str(v[11])]);
-    else if (k === 'M') s.matches.push([+v[0], str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6])]);
-    else if (k === 'K') s.cal.push([+v[0], str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6])]);
+    else if (k === 'M') s.matches.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6])]);
+    else if (k === 'F') s.fix.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6]), str(v[7])]);
+    else if (k === 'K') s.cal.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6])]);
     else if (k === 'S') s.sanc.push([str(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), +v[6] || 0]);
     else if (k === 'T') s.teams.push({ cod: str(v[0]), name: str(v[1]), es: str(v[2]).split(',').filter(Boolean), pl: [], staff: [] });
     else if (k === 'E') { const t = s.teams.find(x => x.cod === str(v[0])); if (t) t.staff.push(str(v[1])); }
@@ -1897,6 +1946,9 @@ const IC = {
   match: '<svg viewBox="0 0 24 24" class="ic"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v16M3 9h3v6H3M21 9h-3v6h3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
   stats: '<svg viewBox="0 0 24 24" class="ic"><path d="M5 20V11M12 20V5M19 20v-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   gear: '<svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" class="ic"><path d="M7 17.5h-.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 7.6 4.5 4.5 0 0 1 17.5 17.5H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 20v-8m-3.2 3L12 11.8l3.2 3.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  check2: '<svg viewBox="0 0 24 24" class="ic"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  table: '<svg viewBox="0 0 24 24" class="ic"><path d="M7 4h10v3.5a5 5 0 0 1-10 0z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 5.5H4.5v1.2A3 3 0 0 0 7.3 9.6M17 5.5h2.5v1.2a3 3 0 0 1-2.8 2.9M12 12.5v3.5M8.5 20h7M9.5 20l.6-4h3.8l.6 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   cal: '<svg viewBox="0 0 24 24" class="ic"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="7" y="13" width="3" height="3" rx=".6" fill="currentColor"/></svg>',
   home: '<svg viewBox="0 0 24 24" class="ic"><path d="M3.5 11.2L12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.8V20h4.5v-5.5h3V20H18V9.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>',
   plane: '<svg viewBox="0 0 24 24" class="ic"><path d="M21.5 4.1c-.7-.7-1.9-.6-2.6.1l-3.6 3.6L6.6 5.3 4.7 7.2l7 3.9-3.4 3.4-2.9-.4-1.5 1.5 3.4 1.6 1.6 3.4 1.5-1.5-.4-2.9 3.4-3.4 3.9 7 1.9-1.9-2.5-8.7 3.6-3.6c.7-.7.8-1.9.1-2.6z" fill="currentColor"/></svg>',
@@ -1913,8 +1965,8 @@ function render() {
   const m = cur();
   // el «APOLO vs RIVAL» solo en la pestaña Partido; en las demás, solo el nombre de la pestaña
   const home = S.ui.tab === 'match' && (S.ui.home || !m);
-  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario' }[S.ui.tab] || ''}</span></div>${calBtn()}</header>`;
-  app.innerHTML = head + `<main id="main">${home ? homeView() : S.ui.tab === 'match' ? matchView(m) : S.ui.tab === 'stats' ? statsView() : S.ui.tab === 'cal' ? calView() : settingsView()}</main>` + navbar();
+  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}${clasBtn()}</header>`;
+  app.innerHTML = head + `<main id="main">${home ? homeView() : S.ui.tab === 'match' ? matchView(m) : S.ui.tab === 'stats' ? statsView() : S.ui.tab === 'cal' ? calView() : S.ui.tab === 'clas' ? clasView() : settingsView()}</main>` + navbar();
   window.scrollTo(0, y);
   // en las filas deslizables de botones, el elegido queda en el centro (al repintar se perdía la posición)
   for (const row of app.querySelectorAll('.chips.scroll')) {
@@ -1927,11 +1979,11 @@ function topbar(m) {
   const opp = m ? title(sheetShort(m.title).name) : '—';
   let chip;
   if (mcpState === 'none') chip = `<button class="sync dirty" data-act="signin">Entrar con Google</button>`;
-  else if (UI.sync === 'saving') chip = `<span class="sync busy">${ballSpin()}${esc(UI.syncMsg)}</span>`;
-  else if (m && m.dirty) chip = `<button class="sync dirty" data-act="save">Guardar</button>`;
-  else if (m && m.savedAt) chip = `<span class="sync ok" title="Guardado ${timeAgo(m.savedAt)}">Guardado</span>`;
-  else chip = `<span class="sync ok">Al día</span>`;
-  return `<header class="top"><button class="homebtn" data-act="goHome" aria-label="Volver a las jornadas">${IC.home}</button><div class="matchup"><span class="us">${esc(title(m ? m.team : '').replace(/^[A-Z]\.[A-Z]\.\s*/i, ''))}</span><span class="vs">vs</span><span class="them">${esc(opp)}</span></div>${chip}${calBtn()}</header>`
+  // iconos compactos para que quepa el nombre del rival: subir al Excel (pendiente), balón (guardando), ✓ (al día)
+  else if (UI.sync === 'saving') chip = `<span class="sync busy ico" title="${esc(UI.syncMsg)}">${ballSpin()}</span>`;
+  else if (m && m.dirty) chip = `<button class="sync dirty ico" data-act="save" aria-label="Guardar en Excel" title="Guardar en Excel">${IC.upload}</button>`;
+  else chip = `<span class="sync ok ico" title="${m && m.savedAt ? 'Guardado ' + timeAgo(m.savedAt) : 'Al día con el Excel'}" aria-label="Guardado en el Excel">${IC.check2}</span>`;
+  return `<header class="top tight"><button class="homebtn" data-act="goHome" aria-label="Volver a las jornadas">${IC.home}</button><div class="matchup"><span class="us">${esc(title(m ? m.team : '').replace(/^[A-Z]\.[A-Z]\.\s*/i, ''))}</span><span class="vs">vs</span><span class="them">${esc(opp)}</span></div>${chip}${calBtn()}${clasBtn()}</header>`
     + (UI.sync === 'error' ? `<div class="banner err" role="alert">${esc(UI.syncMsg)} <button class="link" data-act="save">Reintentar</button></div>` : '')
     + (UI.err.auth ? `<div class="banner err">${esc(UI.err.auth)}</div>` : '')
     + (UI.err.ffcv ? `<div class="banner err">${esc(UI.err.ffcv)}</div>` : '')
@@ -1992,6 +2044,89 @@ function calView() {
     <p class="calage">Federación: ${ffcvAge()}</p></div>
     <div class="card"><div class="eyebrow">Partidos de ${MESES[mo - 1]}</div>${list || '<p class="muted small">Este mes no hay jornadas.</p>'}</div></section>`;
 }
+// ===== CLASIFICACIÓN (calculada con los resultados de la federación) =====
+const clasBtn = () => `<button class="calbtn ${S.ui.tab === 'clas' ? 'on' : ''}" data-act="clasToggle" aria-label="Clasificación">${IC.table}</button>`;
+const lastPlayedJ = () => FFCV_SNAP && FFCV_SNAP.matches.length ? Math.max(...FFCV_SNAP.matches.map(x => x[0]).filter(n => n > 0)) : 0;
+const scoreOf = r => { const m = str(r).match(/(\d+)\s*-\s*(\d+)/); return m ? [+m[1], +m[2]] : null; };
+// mode: 'all' | 'home' | 'away'; upTo: última jornada que cuenta
+function standings(mode = 'all', upTo = lastPlayedJ()) {
+  const T = new Map();
+  for (const c of FFCV_SNAP.clas) T.set(c[1], { cod: c[1], name: c[2], off: c[0], pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, pts: 0, form: [] });
+  const ms = FFCV_SNAP.matches.filter(x => x[0] > 0 && x[0] <= upTo && scoreOf(x[6])).sort((a, b) => a[0] - b[0]);
+  const add = (cod, gf, gc, j) => { const t = T.get(cod); if (!t) return; t.pj++; t.gf += gf; t.gc += gc;
+    const r = gf > gc ? 'w' : gf === gc ? 'd' : 'l'; t[{ w: 'g', d: 'e', l: 'p' }[r]]++; t.pts += { w: 3, d: 1, l: 0 }[r]; t.form.push({ r, j }); };
+  for (const x of ms) { const [a, b] = scoreOf(x[6]); if (mode !== 'away') add(x[2], a, b, x[0]); if (mode !== 'home') add(x[3], b, a, x[0]); }
+  const L = [...T.values()]; for (const t of L) { t.dg = t.gf - t.gc; t.form = t.form.slice(-5); }
+  // desempate: puntos, enfrentamientos entre las empatadas, diferencia de goles, goles a favor
+  const official = mode === 'all' && upTo >= lastPlayedJ();
+  const h2h = (grp) => { const set = new Set(grp.map(t => t.cod)); const mini = new Map(grp.map(t => [t.cod, { pts: 0, dg: 0 }]));
+    for (const x of ms) if (set.has(x[2]) && set.has(x[3])) { const [a, b] = scoreOf(x[6]); const A = mini.get(x[2]), B = mini.get(x[3]);
+      A.dg += a - b; B.dg += b - a; if (a > b) A.pts += 3; else if (a < b) B.pts += 3; else { A.pts++; B.pts++; } }
+    return mini; };
+  L.sort((a, b) => b.pts - a.pts);
+  const out = [];
+  for (let i = 0; i < L.length;) {
+    let k = i; while (k < L.length && L[k].pts === L[i].pts) k++;
+    const grp = L.slice(i, k);
+    if (official) grp.sort((a, b) => a.off - b.off);
+    else { const mini = h2h(grp); grp.sort((a, b) => (mini.get(b.cod).pts - mini.get(a.cod).pts) || (mini.get(b.cod).dg - mini.get(a.cod).dg) || (b.dg - a.dg) || (b.gf - a.gf) || a.name.localeCompare(b.name)); }
+    out.push(...grp); i = k;
+  }
+  out.forEach((t, i) => t.pos = i + 1);
+  return out;
+}
+const formPill = f => `<i class="rpill ${f.r}" title="J${f.j}">${{ w: 'V', d: 'E', l: 'D' }[f.r]}</i>`;
+function clasView() {
+  if (!FFCV_SNAP || !FFCV_SNAP.clas.length) return `<section class="pad"><div class="card"><h3 class="h3">Sin clasificación</h3><p class="muted">La clasificación sale de la federación. Conecta el Excel de tu equipo en Ajustes y espera a que se descarguen sus datos.</p></div></section>`;
+  if (S.ui.clasTeam && FFCV_SNAP.clas.some(c => c[1] === S.ui.clasTeam)) return clasTeamView(S.ui.clasTeam);
+  const lastJ = lastPlayedJ(); const mode = S.ui.clasMode || 'all'; const upTo = Math.min(S.ui.clasJ || lastJ, lastJ);
+  const rows = standings(mode, upTo);
+  const sk = S.ui.clasSort || 'pos', dir = S.ui.clasDir || 1;
+  const val = { pos: t => t.pos, name: t => t.name, pts: t => t.pts, pj: t => t.pj, g: t => t.g, e: t => t.e, p: t => t.p, gf: t => t.gf, gc: t => t.gc, dg: t => t.dg, form: t => t.form.reduce((s, f) => s + { w: 3, d: 1, l: 0 }[f.r], 0) }[sk] || (t => t.pos);
+  const sorted = [...rows].sort((a, b) => { const x = val(a), y = val(b); const c = typeof x === 'string' ? x.localeCompare(y, 'es') : x - y; return (c * (['pos', 'name'].includes(sk) ? 1 : -1) * dir) || a.pos - b.pos; });
+  const th = (k, l, cls = '') => `<th class="${cls} ${sk === k ? 'on' : ''}" data-act="clasSort" data-k="${k}">${l}${sk === k ? `<i>${dir === 1 ? '▾' : '▴'}</i>` : ''}</th>`;
+  const us = ourCod();
+  const jSel = `<select class="clasj" data-act-change="clasJ">${Array.from({ length: lastJ }, (_, i) => lastJ - i).map(j => `<option value="${j}" ${j === upTo ? 'selected' : ''}>${j === lastJ ? `Jornada ${j} (actual)` : `Jornada ${j}`}</option>`).join('')}</select>`;
+  return `<section class="pad">
+    <div class="seg wide clasmode">${[['all', 'General'], ['home', 'En casa'], ['away', 'Fuera']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="clasMode" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="clasbar"><span class="muted small">Hasta la</span>${jSel}</div>
+    <div class="card ctable"><div class="tscroll"><table class="clas">
+      <thead><tr>${th('pos', '#', 'stk')}${th('name', 'Equipo', 'nm')}${th('pts', 'PTS', 'pts')}${th('pj', 'PJ')}${th('g', 'G')}${th('e', 'E')}${th('p', 'P')}${th('gf', 'GF')}${th('gc', 'GC')}${th('dg', 'DG')}${th('form', 'Últimos 5', 'frm')}</tr></thead>
+      <tbody>${sorted.map(t => `<tr class="${t.cod === us ? 'us' : ''}" data-act="clasTeam" data-v="${esc(t.cod)}">
+        <td class="stk"><div class="stkin"><span class="pos">${t.pos}</span>${crestHtml(t.name)}</div></td><td class="nm">${esc(title(t.name))}</td><td class="pts"><b>${t.pts}</b></td>
+        <td>${t.pj}</td><td>${t.g}</td><td>${t.e}</td><td>${t.p}</td><td>${t.gf}</td><td>${t.gc}</td><td>${t.dg > 0 ? '+' : ''}${t.dg}</td>
+        <td class="frm"><div class="frmin">${t.form.map(formPill).join('') || '<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div></div>
+    <p class="muted small center">${mode === 'all' ? '' : `Solo los partidos ${mode === 'home' ? 'en casa' : 'fuera'}. `}Toca un equipo para ver su calendario, plantilla y estadísticas. Toca una columna para ordenar. Datos de la FFCV: ${ffcvAge()}.</p></section>`;
+}
+// Calendario y resultados de un equipo (jugados y por jugar)
+function teamFixtures(cod) {
+  const out = [];
+  for (const x of FFCV_SNAP.matches) if ((x[2] === cod || x[3] === cod) && x[0] > 0) {
+    const home = x[2] === cod; const sc = scoreOf(x[6]); const gf = sc ? (home ? sc[0] : sc[1]) : null, ga = sc ? (home ? sc[1] : sc[0]) : null;
+    out.push({ j: x[0], d: dmy(x[1]), home, opp: home ? x[5] : x[4], oppCod: home ? x[3] : x[2], gf, ga, r: sc ? (gf > ga ? 'w' : gf === ga ? 'd' : 'l') : '' });
+  }
+  for (const x of FFCV_SNAP.fix || []) if (x[3] === cod || x[4] === cod) {
+    const home = x[3] === cod; const opp = home ? x[6] : x[5];
+    out.push({ j: x[0], d: dmy(x[1]), hora: x[2], home, opp, oppCod: home ? x[4] : x[3], rest: /descansa/i.test(opp) || !(home ? x[4] : x[3]), campo: x[7] });
+  }
+  return out.sort((a, b) => a.j - b.j);
+}
+function clasTeamView(cod) {
+  const st = standings('all'); const t = st.find(x => x.cod === cod) || {}; const name = t.name || (FFCV_SNAP.clas.find(c => c[1] === cod) || [])[2] || '';
+  const tm = FFCV_SNAP.teams.find(x => x.cod === cod) || { es: [] }; const esC = tm.es.reduce((o, e) => (o[e] = (o[e] || 0) + 1, o), {}); const esTop = Object.entries(esC).sort((a, b) => b[1] - a[1])[0];
+  const fx = teamFixtures(cod); const dayName = d => d ? ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3) : '';
+  const next = fx.find(x => !x.r && !x.rest);
+  const rows = fx.map(x => x.rest
+    ? `<div class="hrow rest"><span class="cj">J${x.j}</span><span class="crest none"><b>—</b></span><span class="hname">Descanso<small class="cap1">${dayName(x.d)}</small></span></div>`
+    : `<button class="hrow ${x.r} ${next && x === next ? 'next' : ''}" data-act="clasTeam" data-v="${esc(x.oppCod)}"><span class="cj">J${x.j}</span>${crestHtml(x.opp)}<span class="hname">${esc(title(x.opp))}<small><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i><span class="cap1">${dayName(x.d)}</span>${!x.r && x.hora ? ` · ${esc(x.hora)}` : ''}</small></span>${x.r ? `<b class="cres">${x.gf}-${x.ga}</b>` : ''}</button>`).join('');
+  return `<section class="pad"><button class="link back" data-act="clasBack">‹ Clasificación</button>
+    <div class="card teamhead"><div class="herorow">${crestHtml(name, 'big')}<div><b>${esc(title(name))}</b><span class="herometa">${t.pos ? `${t.pos}º · ${t.pts} puntos` : ''}${cod === ourCod() ? ' · tu equipo' : ''}</span></div></div>
+      <div class="tiles"><div class="tile"><small>PJ</small><b>${t.pj ?? 0}</b></div><div class="tile"><small>V-E-D</small><b>${t.g ?? 0}-${t.e ?? 0}-${t.p ?? 0}</b></div><div class="tile"><small>Goles</small><b>${t.gf ?? 0}-${t.gc ?? 0}</b></div></div>
+      ${t.form && t.form.length ? `<div class="sumline"><span class="muted small">Últimos 5</span>${t.form.map(formPill).join('')}<span class="sp"></span>${esTop ? `<span class="muted small">Sistema <b>${esc(esTop[0])}</b></span>` : ''}</div>` : ''}</div>
+    <div class="card hlist"><div class="eyebrow">Calendario y resultados</div>${rows || '<p class="muted small">Sin partidos.</p>'}</div>
+    <h3 class="h3 sect">Plantilla y estadísticas</h3>
+    ${scoutView(cod, true, true)}</section>`;
+}
 function navbar() {
   const b = (t, ic, l) => `<button class="${S.ui.tab === t ? 'on' : ''}" data-act="tab" data-v="${t}" aria-label="${l}">${ic}<span>${l}</span></button>`;
   return `<nav class="bottom">${b('match', IC.match, 'Partido')}${b('stats', IC.stats, 'Estadísticas')}${b('settings', IC.gear, 'Ajustes')}</nav>`;
@@ -2016,7 +2151,7 @@ function jornadaRail() {
 // ===== INICIO DE LA PESTAÑA PARTIDO: elegir jornada =====
 function homeTop() {
   const t = ffcvCfg() && ffcvCfg().name ? title(ffcvCfg().name).replace(/^[A-Z]\.[A-Z]\.\s*/i, '') : '';
-  return `<header class="top"><div class="matchup"><span class="us">Jornadas</span>${t ? `<span class="vs">${esc(t)}</span>` : ''}</div>${mcpState === 'none' ? '<button class="sync dirty" data-act="signin">Entrar con Google</button>' : ''}${calBtn()}</header>`
+  return `<header class="top"><div class="matchup"><span class="us">Jornadas</span>${t ? `<span class="vs">${esc(t)}</span>` : ''}</div>${mcpState === 'none' ? '<button class="sync dirty" data-act="signin">Entrar con Google</button>' : ''}${calBtn()}${clasBtn()}</header>`
     + (UI.err.auth ? `<div class="banner err">${esc(UI.err.auth)}</div>` : '') + (UI.err.ffcv ? `<div class="banner err">${esc(UI.err.ffcv)}</div>` : '');
 }
 // Jornadas del Excel + descansos, con los datos de la federación (fecha, hora, casa/fuera)
@@ -2481,7 +2616,7 @@ function teamResults(cod) {
   }).sort((p, q) => q.j - p.j);
 }
 const dmy = s => { const m = String(s).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
-function scoutView(forceCod = null, embedded = false) {
+function scoutView(forceCod = null, embedded = false, noRes = false) {
   if (!FFCV_SNAP) return `<div class="card"><p class="muted">Todavía no hay datos de la federación. ${ready() ? '<button class="link" data-act="ffcvSync">Pedir los datos</button>' : 'Entra con Google para cargarlos.'}</p></div>`;
   const cod = forceCod || (S.ui.scoutCod && FFCV_SNAP.clas.some(c => c[1] === S.ui.scoutCod) ? S.ui.scoutCod : defaultScoutCod());
   const t = FFCV_SNAP.clas.find(c => c[1] === cod); const team = FFCV_SNAP.teams.find(x => x.cod === cod) || { pl: [], es: [] };
@@ -2509,19 +2644,19 @@ function scoutView(forceCod = null, embedded = false) {
   const head2 = ours.filter(o => o.oppCod === cod);
   const row = (p, extra) => `<li><span class="disc sm">${esc(p.d)}</span><b>${esc(p.n)}</b>${p.pos ? `<small>${esc(p.pos)}</small>` : ''}<span class="sp"></span>${extra}</li>`;
   return `${chips}
-  <div class="card">
+  ${noRes ? '' : `  <div class="card">
     <div class="eyebrow">${isNext ? 'Rival de esta jornada' : 'Equipo'} · ${ffcvAge()} <button class="link small" data-act="ffcvSync" ${UI.ffcvAsked ? 'disabled' : ''}>${UI.ffcvAsked ? 'Actualización pedida' : 'Actualizar'}</button></div>
     <h2 class="h">${esc(title(t[2]))}</h2>
     <div class="tiles"><div class="tile"><small>Posición</small><b>${t[0]}º</b></div><div class="tile"><small>Puntos</small><b>${t[9]}</b></div><div class="tile"><small>V-E-D</small><b>${t[4]}-${t[5]}-${t[6]}</b></div><div class="tile"><small>Goles</small><b>${t[7]}:${t[8]}</b></div></div>
     <div class="sumline"><span class="muted small">Racha</span>${t[10].split('').map(pill).join('')}<span class="sp"></span>${esTop ? `<span class="muted small">Sistema habitual <b>${esc(esTop[0])}</b> (${esTop[1]}/${team.es.length})</span>` : ''}</div>
-  </div>
+  </div>`}
   <div class="card"><div class="eyebrow">Sancionadas</div>
     ${sanc.length ? `<ul class="slist">${sanc.map(s => `<li class="${s.pend ? 'bad' : ''}"><b>${esc(s.n)}</b><span>${esc(s.motivo)} · ${s.partidos} partido${s.partidos > 1 ? 's' : ''}</span><em>${s.pend ? `No debería jugar: le ${s.pend > 1 ? 'quedan ' + s.pend + ' partidos' : 'queda 1 partido'}` : 'Ya cumplida'}</em></li>`).join('')}</ul>` : '<p class="muted small">Sin sanciones publicadas por el comité para este equipo.</p>'}
     ${cards.some(p => p.y >= 4) ? `<p class="small">Con 4 amarillas (cerca del ciclo): ${cards.filter(p => p.y >= 4).map(p => `<b>${esc(p.n)}</b>`).join(', ')}</p>` : ''}
   </div>
-  <div class="card"><div class="eyebrow">Últimos resultados</div>
+  ${noRes ? (head2.length ? `<div class="card"><div class="eyebrow">Contra nosotras</div><p class="small">${head2.map(r => `<b>${r.ga}-${r.gf}</b> (J${r.j})`).join(', ')}</p></div>` : '') : `<div class="card"><div class="eyebrow">Últimos resultados</div>
     <ul class="rlist">${res.slice(0, 6).map(r => `<li>${pill(r.r)}<small>J${r.j}</small><span>${r.home ? 'vs' : 'en'} ${esc(title(r.opp))}</span><b>${r.gf}-${r.ga}</b></li>`).join('') || '<li class="muted small">Sin partidos jugados.</li>'}</ul>
-    ${head2.length ? `<p class="small">Contra nosotras: ${head2.map(r => `<b>${r.ga}-${r.gf}</b> (J${r.j})`).join(', ')}</p>` : ''}</div>
+    ${head2.length ? `<p class="small">Contra nosotras: ${head2.map(r => `<b>${r.ga}-${r.gf}</b> (J${r.j})`).join(', ')}</p>` : ''}</div>`}
   <div class="card"><div class="eyebrow">Goleadoras</div>
     ${scorers.length ? `<ul class="plist2">${scorers.slice(0, 8).map(p => row(p, `<span class="num">${p.g}${p.pen ? `<small> (${p.pen} pen.)</small>` : ''}</span><small class="muted">${p.pj} PJ</small>`)).join('')}</ul>` : '<p class="muted small">Ningún gol registrado en las actas.</p>'}</div>
   <div class="card"><div class="eyebrow">Tarjetas</div>
@@ -3111,7 +3246,12 @@ function renderSheet() {
 function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; }
 const ACT = {
   noop() {},
-  calToggle() { if (S.ui.tab === 'cal') S.ui.tab = S.ui.prevTab || 'match'; else { S.ui.prevTab = S.ui.tab; S.ui.tab = 'cal'; S.ui.calMonth = calStartMonth(); } persist(); render(); window.scrollTo(0, 0); },
+  calToggle() { if (S.ui.tab === 'cal') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'cal'; S.ui.calMonth = calStartMonth(); } persist(); render(); window.scrollTo(0, 0); },
+  clasToggle() { if (S.ui.tab === 'clas') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = null; } persist(); render(); window.scrollTo(0, 0); },
+  clasMode(el) { S.ui.clasMode = el.dataset.v; persist(); render(); },
+  clasSort(el) { const k = el.dataset.k; if (S.ui.clasSort === k) S.ui.clasDir = -(S.ui.clasDir || 1); else { S.ui.clasSort = k; S.ui.clasDir = 1; } persist(); render(); },
+  clasTeam(el) { if (!el.dataset.v) return; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); window.scrollTo(0, 0); },
+  clasBack() { S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
   goHome() {
     const go = () => { S.ui.home = true; S.ui.stepsOpen = false; UI.sync = null; persist(); render(); window.scrollTo(0, 0); };
     const m = cur(); if (!m || !m.dirty) return go();
@@ -3471,6 +3611,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('focusin', ev => { if (ev.target.dataset && ev.target.dataset.locked) { ev.target.blur(); ACT.unlock(); } });
 document.addEventListener('change', ev => {
+  if (ev.target.dataset && ev.target.dataset.actChange === 'clasJ') { const j = +ev.target.value; S.ui.clasJ = j >= lastPlayedJ() ? null : j; persist(); render(); return; }
   if (ev.target.dataset && ev.target.dataset.bind === 'formationText') { const m = cur(); if (m) applyFormationText(m); }
   const el = ev.target;
   if (el.classList && el.classList.contains('teamsel')) { ACT.teamPick(el); return; }
@@ -3495,7 +3636,7 @@ document.addEventListener('input', ev => {
     { const mm = path.match(/^rival\.players\.(\d+)\./); if (mm && m.rival.players[+mm[1]]) m.rival.players[+mm[1]].fed = false; }
     if (path === 'info.hora') { m.info.cit = citOf(v); const o = document.getElementById('citOut'); if (o) o.textContent = m.info.cit || '—'; }
     m.dirty = true; persist();
-    const chip = document.querySelector('.top .sync'); if (chip && mcpState !== 'none' && !chip.classList.contains('dirty') && UI.sync !== 'saving') chip.outerHTML = '<button class="sync dirty" data-act="save">Guardar</button>';
+    const chip = document.querySelector('.top .sync'); if (chip && mcpState !== 'none' && !chip.classList.contains('dirty') && UI.sync !== 'saving') chip.outerHTML = `<button class="sync dirty ico" data-act="save" aria-label="Guardar en Excel" title="Guardar en Excel">${IC.upload}</button>`;
   } else if (el.dataset.sbind && UI.sheet) {
     UI.sheet[el.dataset.sbind] = el.value;
   } else if (el.dataset.ov) {

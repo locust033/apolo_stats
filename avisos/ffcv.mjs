@@ -56,6 +56,9 @@ async function build({ t: T, c: C, g: G, team: APOLO }) {
   for (const p of all.filter(p => String(p.cod_equipo_local) === APOLO || String(p.cod_equipo_visitante) === APOLO).sort((a, b) => a.j - b.j))
     rows.push(['K', p.j, p.fecha, p.hora || '', p.local, p.visitante, (p.campo || '').trim(), String(p.codacta || '')]);
 
+  // partidos por jugar de todos los equipos (para el calendario de cada equipo en la clasificación)
+  for (const p of all.filter(p => !played(p)).sort((a, b) => a.j - b.j))
+    rows.push(['F', p.j, p.fecha || '', p.hora || '', String(p.cod_equipo_local || ''), String(p.cod_equipo_visitante || ''), p.local || '', p.visitante || '', (p.campo || '').trim()]);
   // fichas de los partidos jugados: jugadoras, goles, tarjetas y sistema
   const fichas = await pool(done.sort((a, b) => a.j - b.j), 4, async p => ({ p, f: await get(`api/partidos/ficha_partido_ajax.php?cod_partido=${p.codacta}`) }));
   const teams = new Map(); // cod -> {name, es:[], pl: Map}
