@@ -2057,7 +2057,7 @@ const IC = {
   card: c => `<span class="cardic ${c === 'Y' ? 'y' : 'r'}"></span>`,
   match: '<svg viewBox="0 0 24 24" class="ic"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v16M3 9h3v6H3M21 9h-3v6h3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
   stats: '<svg viewBox="0 0 24 24" class="ic"><path d="M5 20V11M12 20V5M19 20v-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
-  gear: '<svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" class="ic"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   upload: '<svg viewBox="0 0 24 24" class="ic"><path d="M7 17.5h-.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 7.6 4.5 4.5 0 0 1 17.5 17.5H17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 20v-8m-3.2 3L12 11.8l3.2 3.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   check2: '<svg viewBox="0 0 24 24" class="ic"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   table: '<svg viewBox="0 0 24 24" class="ic"><path d="M7 4h10v3.5a5 5 0 0 1-10 0z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 5.5H4.5v1.2A3 3 0 0 0 7.3 9.6M17 5.5h2.5v1.2a3 3 0 0 1-2.8 2.9M12 12.5v3.5M8.5 20h7M9.5 20l.6-4h3.8l.6 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -2077,7 +2077,7 @@ function render() {
   const m = cur();
   // el «APOLO vs RIVAL» solo en la pestaña Partido; en las demás, solo el nombre de la pestaña
   const home = S.ui.tab === 'match' && (S.ui.home || !m || fedOnly());
-  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}</header>`;
+  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: (S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}</header>`;
   app.innerHTML = head + `<main id="main">${home ? homeView() : S.ui.tab === 'match' ? matchView(m) : S.ui.tab === 'stats' ? statsView() : S.ui.tab === 'cal' ? calView() : S.ui.tab === 'clas' ? clasView() : settingsView()}</main>` + navbar();
   window.scrollTo(0, y);
   // en las filas deslizables de botones, el elegido queda en el centro (al repintar se perdía la posición)
@@ -2287,7 +2287,7 @@ function actaView(c) {
         <span class="ares ${r}">${esc(a.l.g)}<i>-</i>${esc(a.v.g)}</span>
         <button class="ateam" data-act="clasTeam" data-v="${esc(a.v.cod)}">${crestHtml(a.v.name, 'big')}<b class="${a.v.cod === us ? 'us' : ''}">${esc(title(a.v.name))}</b></button></div>
       ${a.campo ? `<div class="am">${esc(title(lugarFmt(a.campo)))}</div>` : ''}</div>
-    <div class="card"><div class="eyebrow">Alineaciones</div>${hPitch(a)}<p class="muted small center">Toca una jugadora para ver su ficha.</p></div>
+    <div class="card"><div class="eyebrow">Alineaciones</div>${hPitch(a)}</div>
     <div class="card"><div class="eyebrow">Goles y tarjetas</div>${timeline}</div>
     ${team('l')}${team('v')}
     ${a.arb.length ? `<div class="card"><div class="eyebrow">Árbitros</div>${a.arb.map(([t, n]) => `<div class="lrow st"><span class="ln"><b>${nm(n)}</b><small>${esc(t)}</small></span></div>`).join('')}</div>` : ''}</section>`;
@@ -2344,15 +2344,14 @@ function resultsView() {
       <div class="rline">${side(x.lc, x.ln, 'l')}${mid}${side(x.vc, x.vn, 'v')}</div></div>`;
   }).join('');
   return `${nav}<div class="card rescard"><div class="eyebrow">${done === games.length && games.length ? 'Jornada terminada' : done ? `${done} de ${games.length} partidos jugados` : 'Por jugar'}</div>${rows || '<p class="muted small">Sin partidos en esta jornada.</p>'}
-    ${rest.length ? `<p class="rrest muted small">Descansa: <b>${rest.map(n => esc(title(n))).join(', ')}</b></p>` : ''}</div>
-    <p class="muted small center">Toca un partido jugado para ver su ficha: alineaciones, goles y tarjetas. Los resultados en color son los vuestros.</p>`;
+    ${rest.length ? `<p class="rrest muted small">Descansa: <b>${rest.map(n => esc(title(n))).join(', ')}</b></p>` : ''}</div>`;
 }
 function clasView() {
   if (!FFCV_SNAP || !FFCV_SNAP.clas.length) return `<section class="pad"><div class="card"><h3 class="h3">Sin clasificación</h3><p class="muted">La clasificación sale de la federación. Conecta el Excel de tu equipo en Ajustes y espera a que se descarguen sus datos.</p></div></section>`;
   if (S.ui.acta) return actaView(S.ui.acta);
   if (S.ui.clasTeam && FFCV_SNAP.clas.some(c => c[1] === S.ui.clasTeam)) return clasTeamView(S.ui.clasTeam);
-  const cv = S.ui.clasView || 'tabla';
-  const top = `<div class="clastop"><div class="seg wide clastabs">${[['tabla', 'Clasificación'], ['res', 'Resultados']].map(([v, l]) => `<button class="${cv === v ? 'on' : ''}" data-act="clasView" data-v="${v}">${l}</button>`).join('')}</div>
+  const cv = S.ui.clasView || 'res';
+  const top = `<div class="clastop"><div class="seg wide clastabs">${[['res', 'Resultados'], ['tabla', 'Clasificación']].map(([v, l]) => `<button class="${cv === v ? 'on' : ''}" data-act="clasView" data-v="${v}">${l}</button>`).join('')}</div>
     <button class="refbtn" data-act="calRefresh" ${UI.calBusy ? 'disabled' : ''} aria-label="Actualizar con la federación" title="Actualizar con la federación">${UI.calBusy ? ballSpin() : '↻'}</button></div>`;
   const age = `<p class="muted small center">Datos de la federación: ${ffcvAge()}.</p>`;
   if (cv === 'res') return `<section class="pad">${top}${resultsView()}${age}</section>`;
@@ -2373,7 +2372,7 @@ function clasView() {
         <td class="stk"><div class="stkin"><span class="pos">${t.pos}</span>${crestHtml(t.name)}</div></td><td class="nm">${esc(title(t.name))}</td><td class="pts"><b>${t.pts}</b></td>
         <td>${t.pj}</td><td>${t.g}</td><td>${t.e}</td><td>${t.p}</td><td>${t.gf}</td><td>${t.gc}</td><td>${t.dg > 0 ? '+' : ''}${t.dg}</td>
         <td class="frm"><div class="frmin">${t.form.map(formPill).join('') || '<span class="muted">—</span>'}</div></td></tr>`).join('')}</tbody></table></div></div>
-    <p class="muted small center">${mode === 'all' ? '' : `Solo los partidos ${mode === 'home' ? 'en casa' : 'fuera'}. `}Toca un equipo para ver su calendario, plantilla y estadísticas. Toca una columna para ordenar.</p>${age}</section>`;
+    ${mode === 'all' ? '' : `<p class="muted small center">Solo los partidos ${mode === 'home' ? 'en casa' : 'fuera'}.</p>`}${age}</section>`;
 }
 // Calendario y resultados de un equipo (jugados y por jugar)
 function teamFixtures(cod) {
@@ -2396,7 +2395,7 @@ function clasTeamView(cod) {
   const rows = fx.map(x => x.rest
     ? `<div class="hrow rest"><span class="cj">J${x.j}</span><span class="crest none"><b>—</b></span><span class="hname">Descanso<small class="cap1">${dayName(x.d)}</small></span></div>`
     : `<button class="hrow ${x.r} ${next && x === next ? 'next' : ''}" data-act="clasTeam" data-v="${esc(x.oppCod)}"><span class="cj">J${x.j}</span>${crestHtml(x.opp)}<span class="hname">${esc(title(x.opp))}<small><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i><span class="cap1">${dayName(x.d)}</span>${!x.r && x.hora ? ` · ${esc(x.hora)}` : ''}</small></span>${x.r ? `<b class="cres">${x.home ? `${x.gf}-${x.ga}` : `${x.ga}-${x.gf}`}</b>` : ''}</button>`).join('');
-  return `<section class="pad"><button class="link back" data-act="clasBack">‹ Clasificación</button>
+  return `<section class="pad"><button class="link back" data-act="clasBack">‹ ${(S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación'}</button>
     <div class="card teamhead"><div class="herorow">${crestHtml(name, 'big')}<div><b>${esc(title(name))}</b><span class="herometa">${t.pos ? `${t.pos}º · ${t.pts} puntos` : ''}${cod === ourCod() ? ' · tu equipo' : ''}</span></div></div>
       <div class="tiles"><div class="tile"><small>PJ</small><b>${t.pj ?? 0}</b></div><div class="tile"><small>V-E-D</small><b>${t.g ?? 0}-${t.e ?? 0}-${t.p ?? 0}</b></div><div class="tile"><small>Goles</small><b>${t.gf ?? 0}-${t.gc ?? 0}</b></div></div>
       ${t.form && t.form.length ? `<div class="sumline"><span class="muted small">Últimos 5</span>${t.form.map(formPill).join('')}<span class="sp"></span>${esTop ? `<span class="muted small">Sistema <b>${esc(esTop[0])}</b></span>` : ''}</div>` : ''}</div>
@@ -2436,7 +2435,7 @@ function fedStatsView() {
 }
 function navbar() {
   const b = (t, ic, l) => `<button class="${S.ui.tab === t ? 'on' : ''}" data-act="tab" data-v="${t}" aria-label="${l}">${ic}<span>${l}</span></button>`;
-  return `<nav class="bottom">${b('match', IC.match, 'Partido')}${b('clas', IC.table, 'Clasificación')}${b('stats', IC.stats, 'Estadísticas')}${b('settings', IC.gear, 'Ajustes')}</nav>`;
+  return `<nav class="bottom">${b('match', IC.match, 'Partido')}${b('clas', IC.table, 'Resultados')}${b('stats', IC.stats, 'Estadísticas')}${b('settings', IC.gear, 'Ajustes')}</nav>`;
 }
 
 const resClass = sum => { if (!sum || !sum.final) return 'pending'; const [a, b] = sum.final; return a > b ? 'w' : a === b ? 'd' : 'l'; };
@@ -2662,7 +2661,7 @@ function onceView(m) {
     <div class="sumline"><b class="big">${nPlaced}</b>/${fSize(m.formation)} titulares <span class="sp"></span>${nPlaced < Object.keys(FORMATIONS[m.formation] || {}).length && !isLocked(m) ? '<button class="btn sm" data-act="suggestOnce">Sugerir once</button>' : ''}${nPlaced ? '<button class="btn ghost sm" data-act="clearOnce">Vaciar</button>' : ''}</div>
     ${captainLine(m)}
     <div class="oncepitch">${pitch(m, 'once')}</div>
-    <p class="muted small center">Toca un hueco para colocar a una jugadora. Tócala otra vez para cambiarla o hacerla capitana. Mantén pulsado y arrastra para moverla por el campo (solo cambia el dibujo).${Object.keys(lookOf(m)).length ? ' <button class="link small" data-act="lookReset">Volver a la colocación del sistema</button>' : ''}</p>
+    ${Object.keys(lookOf(m)).length ? '<p class="muted small center"><button class="link small" data-act="lookReset">Volver a la colocación del sistema</button></p>' : ''}
     <h3 class="h3">Suplentes <span class="muted">${bench.length}</span></h3>
     <div class="benchrow">${bench.map(p => `<span class="bchip"><span class="disc sm">${esc(p.dorsal)}</span>${esc(short(p.name))}</span>`).join('') || '<span class="muted small">Nadie en el banquillo</span>'}</div>
     
@@ -2681,8 +2680,7 @@ function rivalView(m, live = false) {
     ${live ? '' : '<h3 class="h3">Tus notas del rival</h3><p class="muted small">El sistema viene de la federación. Las destacadas marcadas «Federación» son solo una sugerencia: no se guardan en el Excel hasta que las modificas (nota, posición, goles, tarjetas…). En el Directo, «Apuntar rival» te deja seguir apuntando.</p>'}
     <div class="card">${field('Nombre del rival', inp('rival.name', m.rival.name || m.info.rival))}
     ${field('Sistema del rival', inp('rival.formation', m.rival.formation, 'placeholder="p. ej. 1.4.4.2 - 1.4.2.4."'))}
-    <div class="chips">${forms.map(f => `<button class="chip ${rivalForms(m).some(x => normF(x) === normF(f)) ? 'on' : ''}" data-act="rivalForm" data-v="${f}">${f}</button>`).join('')}</div>
-    <p class="muted small">Toca un sistema para añadirlo y otra vez para quitarlo. Puedes marcar varios si cambian durante el partido.</p></div>
+    <div class="chips">${forms.map(f => `<button class="chip ${rivalForms(m).some(x => normF(x) === normF(f)) ? 'on' : ''}" data-act="rivalForm" data-v="${f}">${f}</button>`).join('')}</div></div>
     <h3 class="h3">Jugadoras destacadas <span class="muted">${m.rival.players.filter(p => !p.fed).length}/11</span></h3>
     ${m.rival.players.map((p, i) => UI.rpEdit !== i ? `<div class="card rprow ${p.fed ? 'isfed' : ''}">
       <span class="disc sm">${esc(p.dorsal || '?')}</span>
@@ -2734,7 +2732,6 @@ function liveView(m) {
     ${nTit < fSize(m.formation) ? `<div class="banner">Faltan titulares (${nTit}/${fSize(m.formation)}). Puedes completarlo en <button class="link" data-act="step" data-v="once">Once</button>.</div>` : ''}
     ${imported ? `<div class="banner">Este partido ya estaba en el Excel. Si apuntas un gol nuevo, el marcador se recalcula solo con los goles apuntados aquí.</div>` : ''}
     <div class="quick two"><button class="btn rgoal" data-act="rgoalStart">${IC.ball} Gol rival</button><button class="btn" data-act="rcardStart">${IC.card('Y')} Tarjeta rival</button></div>
-    <p class="muted small hint">Para un gol nuestro, toca a la goleadora en el campo. Mantén pulsada a una jugadora y arrástrala para cambiarla de posición.</p>
     ${UI.pickMove ? `<div class="pickbar"><span>Cambio de posición de <b>${esc(title(rmap(m)[UI.pickMove]?.name || ''))}</b>: toca su nueva posición (otra jugadora o un hueco libre)</span><button class="link" data-act="pickCancel">Cancelar</button></div>` : ''}
     ${UI.pickIn ? `<div class="pickbar"><span>Entra <b>${esc(title(rmap(m)[UI.pickIn]?.name || ''))}</b>: toca a la jugadora que sale${Object.keys(comp.field).length < fSize(m.formation) ? ' o un hueco libre' : ''}</span><button class="link" data-act="pickCancel">Cancelar</button></div>` : ''}
     <div class="livepitch ${UI.pickIn || UI.pickMove ? 'picking' : ''}">${pitch(m, 'live', comp)}</div>
@@ -2765,7 +2762,7 @@ function eventText(e, byId) {
 function eventIcon(e) { return e.t === 'goal' || e.t === 'rgoal' ? IC.ball : e.t === 'card' || e.t === 'rcard' ? IC.card(e.color) : (e.t === 'sub' || e.t === 'out' || e.t === 'in') ? IC.sub : IC.move; }
 function eventLog(m, byId) {
   const evs = sortedEvents(m).reverse();
-  if (!evs.length) return '<p class="muted small">Aún no hay nada apuntado. Toca a una jugadora en el campo para apuntar un gol, una tarjeta o un cambio.</p>';
+  if (!evs.length) return '<p class="muted small">Aún no hay nada apuntado.</p>';
   return `<ol class="log">${evs.map(e => `<li class="ev-${e.t}"><button data-act="evEdit" data-id="${e.id}"><span class="lm">${fmtMin(e.min, e.half, H())}'</span>${eventIcon(e)}<span class="lt">${eventText(e, byId)}${e.desc ? `<small>${esc(e.desc)}</small>` : ''}</span></button></li>`).join('')}</ol>`;
 }
 
@@ -2855,7 +2852,6 @@ function cierreView(m) {
       ${field('A mejorar', `<textarea data-bind="texts.mej" rows="3" placeholder="Concentración, combinaciones en corto…">${esc(m.texts.mej)}</textarea>`)}</div>
     ${valsCard(m)}
     <h3 class="h3">Repaso antes de guardar</h3>
-    <p class="muted small">Calculado con los eventos del directo. Puedes corregir cualquier casilla; lo corregido sale marcado.</p>
     <div class="tablewrap"><table class="review"><thead><tr><th>Jugadora</th><th>T/S</th><th>Min</th><th>Pos</th><th>G</th><th>A</th><th>GP</th><th>TA</th><th>TR</th></tr></thead><tbody>
       ${rows.map(p => { const st = finalStats(m, comp, p.id); return `<tr><th><span class="disc sm">${esc(p.dorsal)}</span>${esc(short(p.name))}${st.cap ? ' <i class="cap inl">C</i>' : ''}${st.mvp ? ' <i class="mvpi">MVP</i>' : ''}</th>
         <td>${st.tit ? '<b class="pillT">T</b>' : '<b class="pillS">S</b>'}</td>${cell(p, st, 'min')}${cell(p, st, 'pos', 'w')}${cell(p, st, 'g')}${cell(p, st, 'a')}${cell(p, st, 'gp')}${cell(p, st, 'ta')}${cell(p, st, 'tr')}</tr>`; }).join('')}
@@ -2894,7 +2890,7 @@ function teamStats(A) {
   return `<div class="tiles">${tiles.map(([l, v]) => `<div class="tile"><small>${l}</small><b>${v}</b></div>`).join('')}</div>
     <div class="card"><div class="eyebrow">Resultados</div><div class="results">${[...A.games, ...restDays().filter(r => A.games.some(g => g.n > r.n))].sort((a, b) => a.n - b.n).map(g => { if (!g.id) return `<div class="res rest"><small>J${g.n}</small><b>—</b><span>Descanso</span></div>`; const f = g.final; const r = !f ? '' : f[0] > f[1] ? 'w' : f[0] === f[1] ? 'd' : 'l';
       return `<button class="res ${r}" data-act="openJ" data-id="${g.id}" data-go="1"><i>${{ w: 'V', d: 'E', l: 'D' }[r] || ''}</i><small>J${g.n}</small><b>${f ? haScore(f, !awayOf(g.title)) : '—'}</b><span>${esc(title(sheetShort(g.title).name))}</span></button>`; }).join('')}</div>
-      <p class="muted small">V ganado · E empate · D derrota. Toca uno para abrir la jornada. Porterías a cero: <b>${t.cs}</b>.</p></div>
+      <p class="muted small">Porterías a cero: <b>${t.cs}</b>.</p></div>
     <div class="card"><div class="eyebrow">Goles por parte</div>
       <div class="halves"><div><small>1ª parte</small><b>${t.gf1}<i>:</i>${t.gc1}</b></div><div><small>2ª parte</small><b>${t.gf2}<i>:</i>${t.gc2}</b></div></div></div>
     <div class="card"><div class="eyebrow">Goles a favor por tramo</div>${bars(tr.map((l, i) => ({ l, v: t.tramosF[i] })))}</div>
@@ -2909,7 +2905,7 @@ function playersStats(A) {
   // minutos sobre los que podía jugar: solo partidos en los que estuvo convocada
   const list = A.players.map(p => ({ ...p, mconv: p.convMin ? p.min / (p.convMin * full) : 0 })).sort((a, b) => ((k === 'name' ? a.name.localeCompare(b.name) : a[k] - b[k]) * (d < 0 ? -1 : 1)) || a.name.localeCompare(b.name));
   const maxMin = Math.max(1, A.gamesMin) * 2 * H();
-  return `<p class="muted small">Toca una cabecera para ordenar y una jugadora para ver su detalle. <b>Min</b>: minutos totales (y % de todos los partidos). <b>Min/conv</b>: media de minutos por partido en el que estuvo convocada (y % de los minutos que pudo jugar).${A.games.some(g => g.noMin) ? ` Sin datos de minutos (no cuentan en las medias): ${A.games.filter(g => g.noMin).map(g => 'J' + g.n).join(', ')}.` : ''}</p>
+  return `${A.games.some(g => g.noMin) ? `<p class="muted small">Sin datos de minutos (no cuentan en las medias): ${A.games.filter(g => g.noMin).map(g => 'J' + g.n).join(', ')}.</p>` : ''}
     <div class="tablewrap"><table class="stats"><thead><tr>${cols.map(([c, l]) => `<th><button data-act="sort" data-v="${c}" class="${k === c ? 'on' : ''}">${l}${k === c ? (d < 0 ? ' ↓' : ' ↑') : ''}</button></th>`).join('')}</tr></thead>
     <tbody>${list.map(p => `<tr data-act="pdetail" data-key="${esc(p.key)}"><th><span class="disc sm">${esc(p.dorsal)}</span>${esc(short(p.name))}</th><td>${p.conv}</td><td>${p.pj}</td><td>${p.tit}</td><td>${p.min || '—'}${p.min ? `<span class="pct">${Math.round(p.min / maxMin * 100)}%</span>` : ''}</td><td>${p.convMin ? `${Math.round(p.min / p.convMin)}'<span class="pct">${Math.round(p.mconv * 100)}%</span>` : '—'}</td><td>${p.g || ''}</td><td>${p.a || ''}</td><td>${p.mvp || ''}</td><td>${p.ta || ''}</td><td>${p.tr || ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -3378,7 +3374,7 @@ function autoCaptain(m) {
 function captainLine(m) {
   const byId = rmap(m); const t = captainTurn(m); const c = m.captain && byId[m.captain] ? title(byId[m.captain].name) : '';
   if (m.capManual) return `<div class="capline"><i class="cap inl">C</i> <span>${c ? `<b>${esc(c)}</b> · elegida a mano` : 'Sin capitana'}</span> <button class="link small" data-act="capAuto">Volver al turno</button></div>`;
-  if (!captainsOrder().length) return `<div class="capline"><i class="cap inl">C</i> <span>${c ? `<b>${esc(c)}</b>` : '<span class="muted">Sin capitana. Toca a una jugadora del once para elegirla, o pon la lista de capitanas en Ajustes.</span>'}</span></div>`;
+  if (!captainsOrder().length) return `<div class="capline"><i class="cap inl">C</i> <span>${c ? `<b>${esc(c)}</b>` : '<span class="muted">Sin capitana.</span>'}</span></div>`;
   if (!c) return `<div class="capline"><i class="cap inl">C</i> <span class="muted">Ninguna de las capitanas (${captainsOrder().map(x => esc(title(x))).join(', ')}) está convocada.</span></div>`;
   const why = capMode() === 'jer' ? (t.skipped ? 'capitana por jerarquía' : 'primera capitana') : 'le toca por turno';
   return `<div class="capline"><i class="cap inl">C</i> <span><b>${esc(c)}</b> · ${why}${t.skipped ? ` <span class="muted">(${esc(title(t.turnName))} no está convocada)</span>` : ''}</span></div>`;
