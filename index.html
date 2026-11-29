@@ -3618,7 +3618,6 @@ const ACT = {
     try {
       if (!fedOnly()) await refreshSheets(); await loadFfcv(); if (!fedOnly()) await loadStats(true);
       try { await setAvisosKeyApp(S.settings.hasAvisos ? 'ffcv_sync' : 'ffcv_sync:' + ourCod(), new Date().toISOString(), mainSid()); UI.ffcvAsked = true; } catch (e) {}
-      showToast('Jornadas releídas del Excel. Pedidos también los datos nuevos de la federación: llegan en unos minutos.');
     } catch (e) { showToast('No se pudo actualizar: ' + errText(e)); }
     UI.calBusy = false; render();
   },
@@ -3821,7 +3820,7 @@ const ACT = {
   async ffcvSync() {
     if (!ready()) return signIn('');
     UI.ffcvAsked = true; render();
-    try { await setAvisosKeyApp(S.settings.hasAvisos ? 'ffcv_sync' : 'ffcv_sync:' + ourCod(), new Date().toISOString(), mainSid()); showToast('Pedido. En unos 10 minutos estarán los datos nuevos de la federación; vuelve a abrir la app para verlos.'); }
+    try { await setAvisosKeyApp(S.settings.hasAvisos ? 'ffcv_sync' : 'ffcv_sync:' + ourCod(), new Date().toISOString(), mainSid());  }
     catch (e) { UI.ffcvAsked = false; showToast('No se pudo pedir: ' + errText(e)); }
   },
   rpTag(el) { const m = cur(); const p = m.rival.players[+el.dataset.i]; p.tag = p.tag ? '' : 'Goleadora'; p.fed = false; touch(m); },
