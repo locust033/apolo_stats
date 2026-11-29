@@ -770,7 +770,7 @@ function render() {
   const m = cur();
   // el «APOLO vs RIVAL» solo en la pestaña Partido; en las demás, solo el nombre de la pestaña
   const home = S.ui.tab === 'match' && (S.ui.home || !m || fedOnly());
-  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}${clasBtn()}</header>`;
+  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}</header>`;
   app.innerHTML = head + `<main id="main">${home ? homeView() : S.ui.tab === 'match' ? matchView(m) : S.ui.tab === 'stats' ? statsView() : S.ui.tab === 'cal' ? calView() : S.ui.tab === 'clas' ? clasView() : settingsView()}</main>` + navbar();
   window.scrollTo(0, y);
   // en las filas deslizables de botones, el elegido queda en el centro (al repintar se perdía la posición)
@@ -788,7 +788,7 @@ function topbar(m) {
   else if (UI.sync === 'saving') chip = `<span class="sync busy ico" title="${esc(UI.syncMsg)}">${ballSpin()}</span>`;
   else if (m && m.dirty) chip = `<button class="sync dirty ico" data-act="save" aria-label="Guardar en Excel" title="Guardar en Excel">${IC.upload}</button>`;
   else chip = `<span class="sync ok ico" title="${m && m.savedAt ? 'Guardado ' + timeAgo(m.savedAt) : 'Al día con el Excel'}" aria-label="Guardado en el Excel">${IC.check2}</span>`;
-  return `<header class="top tight"><button class="homebtn" data-act="goHome" aria-label="Volver a las jornadas">${IC.home}</button><div class="matchup"><span class="us">${esc(title(m ? m.team : '').replace(/^[A-Z]\.[A-Z]\.\s*/i, ''))}</span><span class="vs">vs</span><span class="them">${esc(opp)}</span></div>${chip}${calBtn()}${clasBtn()}</header>`
+  return `<header class="top tight"><button class="homebtn" data-act="goHome" aria-label="Volver a las jornadas">${IC.home}</button><div class="matchup"><span class="us">${esc(title(m ? m.team : '').replace(/^[A-Z]\.[A-Z]\.\s*/i, ''))}</span><span class="vs">vs</span><span class="them">${esc(opp)}</span></div>${chip}${calBtn()}</header>`
     + (UI.sync === 'error' ? `<div class="banner err" role="alert">${esc(UI.syncMsg)} <button class="link" data-act="save">Reintentar</button></div>` : '')
     + (UI.err.auth ? `<div class="banner err">${esc(UI.err.auth)}</div>` : '')
     + (UI.err.ffcv ? `<div class="banner err">${esc(UI.err.ffcv)}</div>` : '')
@@ -1000,7 +1000,7 @@ function fedStatsView() {
 }
 function navbar() {
   const b = (t, ic, l) => `<button class="${S.ui.tab === t ? 'on' : ''}" data-act="tab" data-v="${t}" aria-label="${l}">${ic}<span>${l}</span></button>`;
-  return `<nav class="bottom">${b('match', IC.match, 'Partido')}${b('stats', IC.stats, 'Estadísticas')}${b('settings', IC.gear, 'Ajustes')}</nav>`;
+  return `<nav class="bottom">${b('match', IC.match, 'Partido')}${b('clas', IC.table, 'Clasificación')}${b('stats', IC.stats, 'Estadísticas')}${b('settings', IC.gear, 'Ajustes')}</nav>`;
 }
 
 const resClass = sum => { if (!sum || !sum.final) return 'pending'; const [a, b] = sum.final; return a > b ? 'w' : a === b ? 'd' : 'l'; };
@@ -1024,7 +1024,7 @@ function homeTop() {
   // los dos equipos son «Apolo 'A'»: arriba basta con la categoría (Juvenil, Amateur…)
   const t = catOf(ffcvCfg()) || (ffcvCfg() && ffcvCfg().name ? title(ffcvCfg().name).replace(/^[A-Z]\.[A-Z]\.\s*/i, '') : '');
   const many = teamsList().length > 1;
-  return `<header class="top">${many ? '<button class="matchup tappick" data-act="teamPicker" aria-label="Cambiar de equipo">' : '<div class="matchup">'}<span class="us">Jornadas</span>${t ? `<span class="vs">${esc(t)}</span>` : ''}${many ? '</button>' : '</div>'}${mcpState === 'none' ? '<button class="sync dirty" data-act="signin">Entrar con Google</button>' : ''}${calBtn()}${clasBtn()}</header>`
+  return `<header class="top">${many ? '<button class="matchup tappick" data-act="teamPicker" aria-label="Cambiar de equipo">' : '<div class="matchup">'}<span class="us">Jornadas</span>${t ? `<span class="vs">${esc(t)}</span>` : ''}${many ? '</button>' : '</div>'}${mcpState === 'none' ? '<button class="sync dirty" data-act="signin">Entrar con Google</button>' : ''}${calBtn()}</header>`
     + (UI.err.auth ? `<div class="banner err">${esc(UI.err.auth)}</div>` : '') + (UI.err.ffcv ? `<div class="banner err">${esc(UI.err.ffcv)}</div>` : '');
 }
 // Jornadas del Excel + descansos, con los datos de la federación (fecha, hora, casa/fuera)
@@ -2152,7 +2152,7 @@ function renderSheet() {
 function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; }
 const ACT = {
   noop() {},
-  calToggle() { if (S.ui.tab === 'cal') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'cal'; S.ui.calMonth = calStartMonth(); } persist(); render(); window.scrollTo(0, 0); },
+  calToggle() { if (S.ui.tab === 'cal') S.ui.tab = S.ui.prevTab || 'match'; else { if (S.ui.tab !== 'cal') S.ui.prevTab = S.ui.tab; S.ui.tab = 'cal'; S.ui.calMonth = calStartMonth(); } persist(); render(); window.scrollTo(0, 0); },
   clasToggle() { if (S.ui.tab === 'clas') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = null; } persist(); render(); window.scrollTo(0, 0); },
   clasView(el) { S.ui.clasView = el.dataset.v; persist(); render(); },
   resJ(el) { S.ui.resJ = +el.dataset.v; persist(); render(); },
@@ -2169,7 +2169,7 @@ const ACT = {
   startView(el) { S.settings.startView = el.dataset.v; persist(); render(); },
   calPickMonth() { openSheet({ type: 'calmonth' }); },
   calSetMonth(el) { S.ui.calMonth = el.dataset.v; UI.sheet = null; persist(); renderSheet(); render(); },
-  calRival(el) { UI.sheet = null; renderSheet(); if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = el.dataset.v; persist(); render(); window.scrollTo(0, 0); },
+  calRival(el) { UI.sheet = null; renderSheet(); S.ui.tab = 'clas'; S.ui.clasTeam = el.dataset.v; persist(); render(); window.scrollTo(0, 0); },
   fedSort(el) { const k = el.dataset.k; if (S.ui.fedSort === k) S.ui.fedDir = -(S.ui.fedDir || 1); else { S.ui.fedSort = k; S.ui.fedDir = 1; } persist(); render(); },
   fedConnect() { UI.addT = { q: '', sel: S.settings.ffcv, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer', convert: sid() }; render(); window.scrollTo(0, 0); },
   calDay(el) { openSheet({ type: 'calday', n: +el.dataset.n }); },
@@ -2185,7 +2185,7 @@ const ACT = {
     UI.calBusy = false; render();
   },
   calMove(el) { const [y, mo] = (S.ui.calMonth || calStartMonth()).split('-').map(Number); const d = new Date(y, mo - 1 + (+el.dataset.v), 1); S.ui.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; persist(); render(); },
-  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
+  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') S.ui.clasTeam = null; S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
   step(el) { S.ui.step = el.dataset.v; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
   stepGo(el) { const i = STEPS.findIndex(([k]) => k === S.ui.step) + +el.dataset.v; if (i < 0 || i >= STEPS.length) return; S.ui.step = STEPS[i][0]; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
   stepsToggle() { S.ui.stepsOpen = !S.ui.stepsOpen; persist(); render(); },
