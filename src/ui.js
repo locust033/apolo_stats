@@ -149,14 +149,15 @@ async function writeVals(range, values) { return call('update_values', { range, 
 
 // ---- Datos de la federación, guardados en la pestaña oculta "FFCV" del Excel ----
 function parseFfcvRows(rows) {
-  const s = { at: '', clas: [], matches: [], sanc: [], teams: [], cal: [], fix: [] };
+  const s = { at: '', clas: [], matches: [], sanc: [], teams: [], cal: [], fix: [], kits: {} };
   // la jornada a veces llega con formato de fecha (celda con formato antiguo): 1900-01-04 = 5
   const toJ = v => { const m = str(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 864e5) : +v; };
   for (const r of rows || []) {
     const k = r[0], v = r.slice(1);
     if (k === 'at') s.at = v[0];
     else if (k === 'C') s.clas.push([+v[0], str(v[1]), str(v[2]), +v[3], +v[4], +v[5], +v[6], +v[7], +v[8], +v[9], str(v[10]), str(v[11])]);
-    else if (k === 'M') s.matches.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6])]);
+    else if (k === 'M') s.matches.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6]), str(v[7])]);
+    else if (k === 'Q') s.kits[str(v[0])] = [[str(v[1]), str(v[2])], [str(v[3]), str(v[4])]];
     else if (k === 'F') s.fix.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6]), str(v[7])]);
     else if (k === 'K') s.cal.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6])]);
     else if (k === 'S') s.sanc.push([str(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), +v[6] || 0]);
@@ -881,11 +882,138 @@ function standings(mode = 'all', upTo = lastPlayedJ()) {
   return out;
 }
 const formPill = f => `<i class="rpill ${f.r}" title="J${f.j}">${{ w: 'V', d: 'E', l: 'D' }[f.r]}</i>`;
+// ===== FICHA DE PARTIDO (acta de la federación) =====
+const ACTAS = {};
+async function loadActa(c) {
+  if (ACTAS[c] && ACTAS[c] !== 'err') return;
+  ACTAS[c] = 'loading';
+  try { const r = await fetch(`data/ffcv/actas/${c}.json?t=${Math.floor(Date.now() / 6e5)}`); ACTAS[c] = r.ok ? await r.json() : 'err'; } catch (e) { ACTAS[c] = 'err'; }
+  render();
+}
+// colores: equipación 1 de cada uno; si se parecen, la visitante usa la 2
+const hexRgb = h => { const m = str(h).match(/^#?([0-9a-f]{6})$/i); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const colDist = (a, b) => { const x = hexRgb(a), y = hexRgb(b); if (!x || !y) return 999; return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+const lum = h => { const c = hexRgb(h); if (!c) return 0; return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; };
+function kitsFor(lc, vc) {
+  const K = (FFCV_SNAP && FFCV_SNAP.kits) || {};
+  const k = (cod, n) => { const q = K[cod]; return q && q[n] && q[n][0] ? q[n] : null; };
+  const home = k(lc, 0) || k(lc, 1) || ['#ff7a00', ''];
+  let away = k(vc, 0);
+  const clash = kit => !kit || colDist(kit[0], home[0]) < 120;
+  if (clash(away)) { const a2 = k(vc, 1); away = !clash(a2) ? a2 : (lum(home[0]) < .5 ? ['#ffffff', ''] : ['#1b2a55', '']); }
+  return [home, away];
+}
+let shirtN = 0;
+function shirtSvg(kit, dorsal, cap) {
+  const [c1, c2] = kit; const id = 'sh' + (++shirtN); const dark = lum(c1) > .62;
+  const stroke = dark ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.55)';
+  const fill = c2 ? `url(#${id})` : c1;
+  return `<svg viewBox="0 0 40 40" class="shirt" aria-hidden="true">${c2 ? `<defs><pattern id="${id}" width="8" height="40" patternUnits="userSpaceOnUse"><rect width="8" height="40" fill="${c1}"/><rect width="4" height="40" fill="${c2}"/></pattern></defs>` : ''}
+    <path d="M14 4.5 8.5 6.8 2 13.5l5 6 3.6-3V37h18.8V16.5l3.6 3 5-6-6.5-6.7L26 4.5c-1.3 2.4-3.5 3.6-6 3.6s-4.7-1.2-6-3.6z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+    <text x="20" y="28.5" text-anchor="middle" class="sn" fill="${dark ? '#17201b' : '#fff'}" stroke="${dark ? 'rgba(255,255,255,.7)' : 'rgba(0,0,0,.45)'}">${esc(dorsal)}</text>
+    ${cap ? '<g><circle cx="33" cy="9" r="5.6" fill="#ffd23f" stroke="#17201b" stroke-width="1"/><text x="33" y="11.6" text-anchor="middle" class="sc">C</text></g>' : ''}</svg>`;
+}
+// líneas del sistema a partir de la posición de cada jugadora en el acta
+const DEPTH = { LD: 1, LI: 1, DFC: 1, CAR: 1, LTD: 1, LTI: 1, MCD: 2, MC: 3, MD: 3, MI: 3, MCO: 4, MP: 4, ED: 5, EI: 5, SD: 6, DC: 6, DEL: 6 };
+const LAT = p => /^(LI|MI|EI|LTI|CI)$/.test(p) ? 0 : /^(LD|MD|ED|LTD|CD)$/.test(p) ? 2 : 1;
+function lineup(side) {
+  const tit = side.pl.filter(p => p[2]);
+  const gk = tit.find(p => p[4] || p[5] === 'P') || null;
+  const rest = tit.filter(p => p !== gk).map(p => ({ p, d: DEPTH[p[5]] || 3 })).sort((a, b) => a.d - b.d || LAT(a.p[5]) - LAT(b.p[5]) || (+a.p[0] - +b.p[0]));
+  let counts = str(side.esq).split(/[-.]/).map(Number).filter(n => n > 0); if (counts[0] === 1) counts = counts.slice(1);
+  let lines = [];
+  if (counts.length && counts.reduce((a, b) => a + b, 0) === rest.length) { let i = 0; for (const c of counts) { lines.push(rest.slice(i, i + c)); i += c; } }
+  else { const g = {}; for (const x of rest) (g[x.d <= 1 ? 1 : x.d >= 5 ? 3 : 2] = g[x.d <= 1 ? 1 : x.d >= 5 ? 3 : 2] || []).push(x); lines = Object.keys(g).sort().map(k => g[k]); }
+  lines = lines.map(l => l.sort((a, b) => LAT(a.p[5]) - LAT(b.p[5]) || a.d - b.d || (+a.p[0] - +b.p[0])).map(x => x.p));
+  return { gk, lines };
+}
+function hPitch(a) {
+  const [kh, ka] = kitsFor(a.l.cod, a.v.cod);
+  const ev = s => { const o = {}; for (const g of a[s].goals) if (g[2] !== '102') (o[g[3]] = o[g[3]] || { g: 0, c: '' }).g++; for (const c of a[s].cards) (o[c[3]] = o[c[3]] || { g: 0, c: '' }).c = c[2] === 'Y' && !(o[c[3]] || {}).c ? 'y' : 'r'; return o; };
+  const toks = (s, kit, mirror) => {
+    const { gk, lines } = lineup(a[s]); const E = ev(s); const k = lines.length; let html = '';
+    const put = (p, x, y) => { const e = E[p[6]] || {}; const X = mirror ? 100 - x : x;
+      html += `<button class="hshirt" style="left:${X}%;top:${y}%" data-act="fplayer" data-a="${esc(a.c)}" data-s="${s}" data-p="${esc(p[6])}" aria-label="${esc(p[0])} ${esc(nameFmt(p[1]))}">${shirtSvg(kit, p[0], p[3])}${e.g ? `<i class="hev g">${IC.ball}${e.g > 1 ? e.g : ''}</i>` : ''}${e.c ? `<i class="hev c ${e.c}"></i>` : ''}</button>`; };
+    if (gk) put(gk, 5.5, 50);
+    lines.forEach((l, i) => { const x = k > 1 ? 17 + i * (27 / (k - 1)) : 28; const n = l.length; const span = Math.min(78, (n - 1) * 24);
+      l.forEach((p, j) => put(p, x, n > 1 ? 50 - span / 2 + j * span / (n - 1) : 50)); });
+    return html;
+  };
+  return `<div class="hhead"><span>${crestHtml(a.l.name)}<b>${esc(a.l.esq || '')}</b></span><span><b>${esc(a.v.esq || '')}</b>${crestHtml(a.v.name)}</span></div>
+    <div class="hpitch"><svg class="hlines" viewBox="0 0 105 68" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.8)" stroke-width=".45">
+      <rect x="1" y="1" width="103" height="66"/><line x1="52.5" y1="1" x2="52.5" y2="67"/><circle cx="52.5" cy="34" r="8.5"/><circle cx="52.5" cy="34" r=".55" fill="#fff"/>
+      <rect x="1" y="14" width="16" height="40"/><rect x="1" y="25" width="5.5" height="18"/><rect x="88" y="14" width="16" height="40"/><rect x="98.5" y="25" width="5.5" height="18"/>
+      <path d="M17 27a8 8 0 0 1 0 14M88 27a8 8 0 0 0 0 14"/></g></svg>
+      ${toks('l', kh, false)}${toks('v', ka, true)}</div>`;
+}
+const POS_GROUP = p => p === 'P' ? 0 : (DEPTH[p] || 3) <= 1 ? 1 : (DEPTH[p] || 3) >= 5 ? 3 : 2;
+function actaView(c) {
+  const a = ACTAS[c];
+  const back = '<button class="link back" data-act="actaBack">‹ Resultados</button>';
+  if (!a || a === 'loading') { if (!a) loadActa(c); return `<section class="pad">${back}<div class="card"><p class="muted">${ballSpin()} Cargando el acta…</p></div></section>`; }
+  if (a === 'err') return `<section class="pad">${back}<div class="card"><p class="muted">El acta de este partido todavía no está descargada. Llega con la próxima actualización de la federación.</p></div></section>`;
+  const us = ourCod(); const d = dmy(str(a.fecha).replace(/-/g, '/'));
+  const nm = n => esc(nameFmt(n));
+  // goles y tarjetas en orden de minuto
+  const evs = [];
+  for (const s of ['l', 'v']) {
+    for (const g of a[s].goals) evs.push({ s, m: g[0], html: `<i class="evi">${IC.ball}</i><b>${nm(g[1])}</b>${g[2] === '101' ? ' <small>(pen.)</small>' : g[2] === '102' ? ' <small>(p.p.)</small>' : ''}` });
+    for (const k of a[s].cards) evs.push({ s, m: k[0], html: `<i class="evi">${k[2] === 'Y' ? IC.card('Y') : k[2] === 'YY' ? IC.card('Y') + IC.card('R') : IC.card('R')}</i><b>${nm(k[1])}</b>${k[2] === 'YY' ? ' <small>(2ª amarilla)</small>' : k[2] === 'R' ? ' <small>(roja)</small>' : ''}` });
+    for (const x of a[s].subs || []) { const v = Object.entries(x); const min = +(v.find(([k]) => /minuto/.test(k)) || [])[1] || 0; const inn = (v.find(([k]) => /entra/.test(k) && /nombre/.test(k)) || [])[1]; const out = (v.find(([k]) => /sale/.test(k) && /nombre/.test(k)) || [])[1]; if (inn || out) evs.push({ s, m: min, html: `<i class="evi sub">⇄</i><b>${nm(inn || '')}</b>${out ? ` <small>por ${nm(out)}</small>` : ''}` }); }
+  }
+  evs.sort((x, y) => x.m - y.m);
+  const timeline = evs.length ? evs.map(e => `<div class="evrow ${e.s}"><div>${e.s === 'l' ? e.html : ''}</div><span class="evm">${e.m ? e.m + "'" : '—'}</span><div>${e.s === 'v' ? e.html : ''}</div></div>`).join('') : '<p class="muted small">Sin goles ni tarjetas en el acta.</p>';
+  const team = s => {
+    const T = a[s]; const groups = ['Portera', 'Defensas', 'Centrocampistas', 'Delanteras'];
+    const E = {}; for (const g of T.goals) if (g[2] !== '102') (E[g[3]] = E[g[3]] || { g: 0, y: 0, r: 0 }).g++; for (const k of T.cards) { const e = (E[k[3]] = E[k[3]] || { g: 0, y: 0, r: 0 }); if (k[2] === 'Y') e.y++; else e.r++; }
+    const row = p => { const e = E[p[6]] || {}; return `<button class="lrow" data-act="fplayer" data-a="${esc(a.c)}" data-s="${s}" data-p="${esc(p[6])}"><span class="disc sm">${esc(p[0])}</span><span class="ln"><b>${nm(p[1])}</b>${p[3] ? ' <i class="cap inl">C</i>' : ''}<small>${esc(p[5] || '')}</small></span><span class="le">${e.g ? `<i class="evi">${IC.ball}</i>${e.g > 1 ? e.g : ''}` : ''}${e.y ? IC.card('Y') : ''}${e.r ? IC.card('R') : ''}</span></button>`; };
+    const tit = T.pl.filter(p => p[2]), sup = T.pl.filter(p => !p[2]);
+    const byG = [0, 1, 2, 3].map(g => tit.filter(p => (p[4] ? 0 : POS_GROUP(p[5])) === g).sort((x, y) => +x[0] - +y[0]));
+    return `<div class="card lcard"><div class="lhead">${crestHtml(T.name)}<b data-act="clasTeam" data-v="${esc(T.cod)}">${esc(title(T.name))}</b><small>${esc(T.esq || '')}</small></div>
+      ${byG.map((l, i) => l.length ? `<div class="lgrp">${groups[i]}</div>${l.map(row).join('')}` : '').join('')}
+      ${sup.length ? `<div class="lgrp">Suplentes</div>${sup.sort((x, y) => +x[0] - +y[0]).map(row).join('')}` : ''}
+      ${T.staff.length ? `<div class="lgrp">Cuerpo técnico</div>${T.staff.map(([r, n]) => `<div class="lrow st"><span class="ln"><b>${nm(n)}</b><small>${esc(r)}</small></span></div>`).join('')}` : ''}</div>`;
+  };
+  const r = (() => { const gl = +a.l.g, gv = +a.v.g; if (a.l.cod === us) return gl > gv ? 'w' : gl === gv ? 'd' : 'l'; if (a.v.cod === us) return gv > gl ? 'w' : gl === gv ? 'd' : 'l'; return ''; })();
+  return `<section class="pad">${back}
+    <div class="card acthead"><div class="am"><span class="cap1">${d ? ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] : esc(a.fecha)}</span> · Jornada ${esc(a.j)}${a.hora ? ' · ' + esc(a.hora) : ''}</div>
+      <div class="asc"><button class="ateam" data-act="clasTeam" data-v="${esc(a.l.cod)}">${crestHtml(a.l.name, 'big')}<b class="${a.l.cod === us ? 'us' : ''}">${esc(title(a.l.name))}</b></button>
+        <span class="ares ${r}">${esc(a.l.g)}<i>-</i>${esc(a.v.g)}</span>
+        <button class="ateam" data-act="clasTeam" data-v="${esc(a.v.cod)}">${crestHtml(a.v.name, 'big')}<b class="${a.v.cod === us ? 'us' : ''}">${esc(title(a.v.name))}</b></button></div>
+      ${a.campo ? `<div class="am">${esc(title(lugarFmt(a.campo)))}</div>` : ''}</div>
+    <div class="card"><div class="eyebrow">Alineaciones</div>${hPitch(a)}<p class="muted small center">Toca una jugadora para ver su ficha.</p></div>
+    <div class="card"><div class="eyebrow">Goles y tarjetas</div>${timeline}</div>
+    ${team('l')}${team('v')}
+    ${a.arb.length ? `<div class="card"><div class="eyebrow">Árbitros</div>${a.arb.map(([t, n]) => `<div class="lrow st"><span class="ln"><b>${nm(n)}</b><small>${esc(t)}</small></span></div>`).join('')}</div>` : ''}</section>`;
+}
+// Ficha de una jugadora: su partido y su temporada (actas de la federación)
+function renderFPlayer(root, s) {
+  const a = ACTAS[s.a]; if (!a || typeof a !== 'object') { UI.sheet = null; return; }
+  const T = a[s.s]; const p = T.pl.find(x => x[6] === s.p); if (!p) { UI.sheet = null; return; }
+  root.classList.add('open');
+  const key = noacc(up(p[1]));
+  const tm = FFCV_SNAP && FFCV_SNAP.teams.find(t => t.cod === T.cod); const P = tm && tm.pl.find(x => noacc(up(x[0])) === key);
+  const gs = T.goals.filter(g => g[3] === p[6]), cs = T.cards.filter(k => k[3] === p[6]);
+  // si es de nuestro equipo y hay Excel: enlace a sus estadísticas completas
+  let full = '';
+  if (T.cod === ourCod() && !fedOnly() && S.sheets.length) {
+    const A = aggregate(S.sheets.map(x => S.stats.sums[x.id]).filter(Boolean));
+    const first = noacc(up(p[1])).split(',').pop().trim().split(' ')[0];
+    const q = A.players.find(x => str(x.dorsal) === str(p[0]) && noacc(up(x.name)).includes(first)) || A.players.find(x => noacc(up(x.name)).includes(first) && first.length > 2);
+    if (q) full = `<button class="btn primary wide" data-act="fplayerFull" data-key="${esc(q.key)}">Ver sus estadísticas completas</button>`;
+  }
+  const body = `<div class="fphead"><span class="disc">${esc(p[0])}</span><div><b>${esc(nameFmt(p[1]))}</b>${p[3] ? ' <i class="cap inl">C</i>' : ''}<small>${esc(title(T.name))}${p[5] ? ' · ' + esc(p[5]) : ''}</small></div></div>
+    <div class="eyebrow">En este partido</div>
+    <p class="small">${p[2] ? 'Titular' : 'Suplente'}${p[3] ? ', capitana' : ''}${gs.length ? ` · ${gs.length} gol${gs.length > 1 ? 'es' : ''} (${gs.map(g => g[0] + "'" + (g[2] === '101' ? ' pen.' : '')).join(', ')})` : ''}${cs.length ? ` · ${cs.map(k => (k[2] === 'Y' ? 'amarilla' : k[2] === 'YY' ? '2ª amarilla' : 'roja') + ' ' + k[0] + "'").join(', ')}` : ''}</p>
+    ${P ? `<div class="eyebrow">Temporada</div><div class="tiles fp"><div class="tile"><small>Convocada</small><b>${P[3]}</b></div><div class="tile"><small>Titular</small><b>${P[4]}</b></div><div class="tile"><small>Goles</small><b>${P[5]}${P[6] ? `<small> (${P[6]} p.)</small>` : ''}</b></div><div class="tile"><small>Tarjetas</small><b class="tcards">${IC.card('Y')}${P[8]}<span></span>${IC.card('R')}${P[9]}</b></div></div>${P[10] ? `<p class="small muted">Capitana en ${P[10]} partido${P[10] > 1 ? 's' : ''}.</p>` : ''}` : ''}
+    ${full}`;
+  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div><div class="ph"><h3>Jugadora</h3><button class="x" data-act="close" aria-label="Cerrar">×</button></div><div class="pb">${body}</div></div>`;
+}
 // ===== RESULTADOS DE CADA JORNADA (todos los partidos del grupo) =====
 const allJ = () => { if (!FFCV_SNAP) return 0; const js = [...FFCV_SNAP.matches, ...(FFCV_SNAP.fix || []), ...FFCV_SNAP.cal].map(x => +x[0]).filter(n => n > 0); return js.length ? Math.max(...js) : 0; };
 function jornadaGames(j) {
   const g = [];
-  for (const x of FFCV_SNAP.matches) if (x[0] === j) g.push({ d: dmy(x[1]), lc: x[2], vc: x[3], ln: x[4], vn: x[5], sc: scoreOf(x[6]) });
+  for (const x of FFCV_SNAP.matches) if (x[0] === j) g.push({ d: dmy(x[1]), lc: x[2], vc: x[3], ln: x[4], vn: x[5], sc: scoreOf(x[6]), acta: x[7] });
   for (const x of FFCV_SNAP.fix || []) if (x[0] === j && !/descansa/i.test(x[5] + ' ' + x[6]) && x[3] && x[4]) g.push({ d: dmy(x[1]), hora: x[2], lc: x[3], vc: x[4], ln: x[5], vn: x[6], campo: x[7] });
   g.sort((a, b) => ((a.d ? +a.d : 9e15) - (b.d ? +b.d : 9e15)) || str(a.hora).localeCompare(str(b.hora)));
   const playing = new Set(g.flatMap(x => [x.lc, x.vc]));
@@ -901,20 +1029,21 @@ function resultsView() {
   const nav = `<div class="jnav"><button class="btn icon" data-act="resJ" data-v="${j - 1}" ${j <= 1 ? 'disabled' : ''} aria-label="Jornada anterior">‹</button>
     <select class="resj" data-act-change="resJ">${Array.from({ length: N }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === j ? 'selected' : ''}>Jornada ${n}</option>`).join('')}</select>
     <button class="btn icon" data-act="resJ" data-v="${j + 1}" ${j >= N ? 'disabled' : ''} aria-label="Jornada siguiente">›</button></div>`;
-  const side = (cod, name, cls) => `<span class="rteam ${cls} ${cod === us ? 'us' : ''}" data-act="clasTeam" data-v="${esc(cod)}">${cls === 'l' ? `<b>${esc(title(name))}</b>${crestHtml(name)}` : `${crestHtml(name)}<b>${esc(title(name))}</b>`}</span>`;
+  const side = (cod, name, cls) => `<span class="rteam ${cls} ${cod === us ? 'us' : ''}">${cls === 'l' ? `<b>${esc(title(name))}</b>${crestHtml(name)}` : `${crestHtml(name)}<b>${esc(title(name))}</b>`}</span>`;
   const rows = games.map(x => {
     const mine = x.lc === us || x.vc === us; let cls = '';
     if (x.sc && mine) { const [a, b] = x.lc === us ? x.sc : [x.sc[1], x.sc[0]]; cls = a > b ? 'w' : a === b ? 'd' : 'l'; }
     const mid = x.sc ? `<span class="rsc ${cls}">${x.sc[0]}<i>-</i>${x.sc[1]}</span>` : `<span class="rsc pend">${esc(x.hora || '—')}</span>`;
-    return `<div class="rgame ${mine ? 'mine' : ''}"><div class="rmeta"><span class="cap1">${esc(dayName(x.d))}</span>${!x.sc && x.campo ? ` · ${esc(title(lugarFmt(x.campo)))}` : ''}</div>
+    return `<div class="rgame ${mine ? 'mine' : ''} ${x.acta ? 'tap' : ''}" ${x.acta ? `data-act="actaOpen" data-v="${esc(x.acta)}"` : ''}><div class="rmeta"><span class="cap1">${esc(dayName(x.d))}</span>${!x.sc && x.campo ? ` · ${esc(title(lugarFmt(x.campo)))}` : ''}</div>
       <div class="rline">${side(x.lc, x.ln, 'l')}${mid}${side(x.vc, x.vn, 'v')}</div></div>`;
   }).join('');
   return `${nav}<div class="card rescard"><div class="eyebrow">${done === games.length && games.length ? 'Jornada terminada' : done ? `${done} de ${games.length} partidos jugados` : 'Por jugar'}</div>${rows || '<p class="muted small">Sin partidos en esta jornada.</p>'}
     ${rest.length ? `<p class="rrest muted small">Descansa: <b>${rest.map(n => esc(title(n))).join(', ')}</b></p>` : ''}</div>
-    <p class="muted small center">Toca un equipo para ver su ficha. Los resultados en color son los vuestros.</p>`;
+    <p class="muted small center">Toca un partido jugado para ver su ficha: alineaciones, goles y tarjetas. Los resultados en color son los vuestros.</p>`;
 }
 function clasView() {
   if (!FFCV_SNAP || !FFCV_SNAP.clas.length) return `<section class="pad"><div class="card"><h3 class="h3">Sin clasificación</h3><p class="muted">La clasificación sale de la federación. Conecta el Excel de tu equipo en Ajustes y espera a que se descarguen sus datos.</p></div></section>`;
+  if (S.ui.acta) return actaView(S.ui.acta);
   if (S.ui.clasTeam && FFCV_SNAP.clas.some(c => c[1] === S.ui.clasTeam)) return clasTeamView(S.ui.clasTeam);
   const cv = S.ui.clasView || 'tabla';
   const top = `<div class="seg wide clastabs">${[['tabla', 'Clasificación'], ['res', 'Resultados']].map(([v, l]) => `<button class="${cv === v ? 'on' : ''}" data-act="clasView" data-v="${v}">${l}</button>`).join('')}</div>
@@ -1485,7 +1614,8 @@ function rivalStats(A) {
 
 
 // ---- Rival de la jornada (datos de la federación) ----
-const nameFmt = n => { n = str(n); if (n.includes(',')) { const [ap, no] = n.split(','); return title(no.trim()) + ' ' + title(ap.trim().split(/\s+/)[0]); } return title(n); };
+// «DEL SAZ GIMENEZ, PAULA» → «Paula Del Saz»: nombre + primer apellido (con sus partículas: de, del, la…)
+const nameFmt = n => { n = str(n); if (n.includes(',')) { const [ap, no] = n.split(','); const w = ap.trim().split(/\s+/); let k = 0; while (k < w.length - 1 && /^(DE|DEL|LA|LAS|LOS|SAN|SANTA|VAN|VON|DA|DO|DOS|EL)$/i.test(w[k])) k++; return title(no.trim()) + ' ' + title(w.slice(0, k + 1).join(' ')); } return title(n); };
 const teamByName = name => { const k = rivalKey(name); return FFCV_SNAP.clas.find(c => rivalKey(c[2]) === k) || FFCV_SNAP.clas.find(c => rivalKey(c[2]).includes(k) || k.includes(rivalKey(c[2]))); };
 function defaultScoutCod() {
   const m = cur(); const f = m && ffcvFor(m);
@@ -2010,6 +2140,7 @@ function renderSheet() {
   const s = UI.sheet; const m = cur();
   if (s && s.type === 'calday') return renderCalDay(root, s);
   if (s && s.type === 'calmonth') return renderCalMonths(root);
+  if (s && s.type === 'fplayer') return renderFPlayer(root, s);
   if (s && s.type === 'teampick') {
     root.classList.add('open');
     const body = `<div class="tpick">${teamsList().sort((a, b) => a.title.localeCompare(b.title, 'es') || (a.cat || '').localeCompare(b.cat || '', 'es')).map(t => `<button class="tprow ${t.active ? 'on' : ''}" data-act="teamPickGo" data-id="${esc(t.id)}"><span><b>${esc(t.title)}</b>${t.cat ? `<span class="tcat">${esc(t.cat)}</span>` : ''}<small>${t.fed ? 'Sin Excel · solo federación' : 'Con Excel'}</small></span>${t.active ? `<i class="tpok">${IC.check2}</i>` : ''}</button>`).join('')}</div>`;
@@ -2154,11 +2285,15 @@ const ACT = {
   noop() {},
   calToggle() { if (S.ui.tab === 'cal') S.ui.tab = S.ui.prevTab || 'match'; else { if (S.ui.tab !== 'cal') S.ui.prevTab = S.ui.tab; S.ui.tab = 'cal'; S.ui.calMonth = calStartMonth(); } persist(); render(); window.scrollTo(0, 0); },
   clasToggle() { if (S.ui.tab === 'clas') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = null; } persist(); render(); window.scrollTo(0, 0); },
+  actaOpen(el) { S.ui.acta = el.dataset.v; S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
+  actaBack() { S.ui.acta = null; persist(); render(); window.scrollTo(0, 0); },
+  fplayer(el) { openSheet({ type: 'fplayer', a: el.dataset.a, s: el.dataset.s, p: el.dataset.p }); },
+  fplayerFull(el) { const key = el.dataset.key; closeSheet(); S.ui.tab = 'stats'; S.ui.stab = 'jugadoras'; persist(); render(); window.scrollTo(0, 0); openSheet({ type: 'pdetail', key }); },
   clasView(el) { S.ui.clasView = el.dataset.v; persist(); render(); },
   resJ(el) { S.ui.resJ = +el.dataset.v; persist(); render(); },
   clasMode(el) { S.ui.clasMode = el.dataset.v; persist(); render(); },
   clasSort(el) { const k = el.dataset.k; if (S.ui.clasSort === k) S.ui.clasDir = -(S.ui.clasDir || 1); else { S.ui.clasSort = k; S.ui.clasDir = 1; } persist(); render(); },
-  clasTeam(el) { if (!el.dataset.v) return; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); window.scrollTo(0, 0); },
+  clasTeam(el) { if (!el.dataset.v) return; S.ui.acta = null; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); window.scrollTo(0, 0); },
   clasBack() { S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
   goHome() {
     const go = () => { S.ui.home = true; S.ui.stepsOpen = false; UI.sync = null; persist(); render(); window.scrollTo(0, 0); };
@@ -2185,7 +2320,7 @@ const ACT = {
     UI.calBusy = false; render();
   },
   calMove(el) { const [y, mo] = (S.ui.calMonth || calStartMonth()).split('-').map(Number); const d = new Date(y, mo - 1 + (+el.dataset.v), 1); S.ui.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; persist(); render(); },
-  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') S.ui.clasTeam = null; S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
+  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') { S.ui.clasTeam = null; S.ui.acta = null; } S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
   step(el) { S.ui.step = el.dataset.v; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
   stepGo(el) { const i = STEPS.findIndex(([k]) => k === S.ui.step) + +el.dataset.v; if (i < 0 || i >= STEPS.length) return; S.ui.step = STEPS[i][0]; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
   stepsToggle() { S.ui.stepsOpen = !S.ui.stepsOpen; persist(); render(); },
