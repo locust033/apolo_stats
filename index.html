@@ -672,6 +672,16 @@ table.fedp .pn { display: grid; font-weight: 700; line-height: 1.15; white-space
 table.fedp .pn small { font-size: 11px; color: var(--muted); font-weight: 600; }
 .trow em { white-space: nowrap; }
 
+/* tocar «Jornadas · equipo» para cambiar de equipo (sin cambiar el aspecto) */
+button.matchup.tappick { background: none; border: 0; padding: 0; margin: 0; text-align: left; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.matchup.tappick:active { opacity: .6; }
+.tpick { display: grid; gap: 8px; padding-bottom: 6px; }
+.tprow { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); text-align: left; }
+.tprow b { display: block; font-size: 16px; }
+.tprow small { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.tprow.on { border-color: var(--good); background: color-mix(in srgb, var(--good) 8%, var(--card)); }
+.tpok { color: var(--good); } .tpok .ic { width: 22px; height: 22px; }
+
 </style>
 </head>
 <body>
@@ -2047,7 +2057,7 @@ function calView() {
   const dayName = d => ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()];
   const list = inMonth.map(x => x.rest
     ? `<div class="cgame rest"><span class="cj">J${x.n}</span><span class="cdate">${dayName(x.d)} ${x.d.getDate()}</span><span class="crest none"><b>—</b></span><span class="cname">Descanso</span></div>`
-    : `<button data-act="calDay" data-n="${x.n}" class="cgame ${rc(x)}"><span class="cj">J${x.n}</span><span class="cdate">${dayName(x.d)} ${x.d.getDate()}${x.hora ? `<br><small>${esc(x.hora)}</small>` : ''}</span>${crestHtml(x.rival)}<span class="cname">${esc(title(x.rival))}<small><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i>${x.home ? 'En casa' : 'Fuera'}</small></span>${x.final ? `<b class="cres">${x.final.join('-')}</b>` : ''}</button>`).join('');
+    : `<button data-act="calDay" data-n="${x.n}" class="cgame ${rc(x)}"><span class="cj">J${x.n}</span><span class="cdate">${dayName(x.d)} ${x.d.getDate()}${x.hora ? `<br><small>${esc(x.hora)}</small>` : ''}</span>${crestHtml(x.rival)}<span class="cname">${esc(title(x.rival))}<small><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i>${x.home ? 'En casa' : 'Fuera'}</small></span>${x.final ? `<b class="cres">${haScore(x.final, x.home)}</b>` : ''}</button>`).join('');
   return `<section class="pad"><div class="card calcard">
     <div class="calhead"><button class="btn icon" data-act="calMove" data-v="-1" ${curM <= minM ? 'disabled' : ''} aria-label="Mes anterior">‹</button><button class="calmonth" data-act="calPickMonth" aria-label="Elegir mes"><span>${MESES[mo - 1]}</span> <span class="muted">${y}</span><svg viewBox="0 0 24 24" class="ic chev"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="btn icon" data-act="calMove" data-v="1" ${curM >= maxM ? 'disabled' : ''} aria-label="Mes siguiente">›</button></div>
     <div class="cweek">${wd}</div><div class="cgrid">${cells.join('')}</div>
@@ -2129,7 +2139,7 @@ function clasTeamView(cod) {
   const next = fx.find(x => !x.r && !x.rest);
   const rows = fx.map(x => x.rest
     ? `<div class="hrow rest"><span class="cj">J${x.j}</span><span class="crest none"><b>—</b></span><span class="hname">Descanso<small class="cap1">${dayName(x.d)}</small></span></div>`
-    : `<button class="hrow ${x.r} ${next && x === next ? 'next' : ''}" data-act="clasTeam" data-v="${esc(x.oppCod)}"><span class="cj">J${x.j}</span>${crestHtml(x.opp)}<span class="hname">${esc(title(x.opp))}<small><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i><span class="cap1">${dayName(x.d)}</span>${!x.r && x.hora ? ` · ${esc(x.hora)}` : ''}</small></span>${x.r ? `<b class="cres">${x.gf}-${x.ga}</b>` : ''}</button>`).join('');
+    : `<button class="hrow ${x.r} ${next && x === next ? 'next' : ''}" data-act="clasTeam" data-v="${esc(x.oppCod)}"><span class="cj">J${x.j}</span>${crestHtml(x.opp)}<span class="hname">${esc(title(x.opp))}<small><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i><span class="cap1">${dayName(x.d)}</span>${!x.r && x.hora ? ` · ${esc(x.hora)}` : ''}</small></span>${x.r ? `<b class="cres">${x.home ? `${x.gf}-${x.ga}` : `${x.ga}-${x.gf}`}</b>` : ''}</button>`).join('');
   return `<section class="pad"><button class="link back" data-act="clasBack">‹ Clasificación</button>
     <div class="card teamhead"><div class="herorow">${crestHtml(name, 'big')}<div><b>${esc(title(name))}</b><span class="herometa">${t.pos ? `${t.pos}º · ${t.pts} puntos` : ''}${cod === ourCod() ? ' · tu equipo' : ''}</span></div></div>
       <div class="tiles"><div class="tile"><small>PJ</small><b>${t.pj ?? 0}</b></div><div class="tile"><small>V-E-D</small><b>${t.g ?? 0}-${t.e ?? 0}-${t.p ?? 0}</b></div><div class="tile"><small>Goles</small><b>${t.gf ?? 0}-${t.gc ?? 0}</b></div></div>
@@ -2185,14 +2195,15 @@ function jornadaRail() {
   return `<div class="railwrap">${head}<div class="rail" id="rail">${items.map(({ s, rest }) => {
     if (rest) return `<div class="jchip rest"><b>J${rest.n}</b><span>Descanso</span><em>${esc(rest.fecha.slice(0, 5))}</em></div>`;
     const sh = sheetShort(s.title), sum = S.stats.sums[s.id], lm = S.matches[s.id];
-    const res = sum && sum.final ? `${sum.final[0]}-${sum.final[1]}` : '';
+    const res = sum && sum.final ? haScore(sum.final, !awayOf(s.title)) : '';
     return `<button class="jchip ${resClass(sum)} ${String(S.current) === String(s.id) ? 'on' : ''} ${lm && lm.dirty ? 'dirty' : ''}" data-act="openJ" data-id="${s.id}" id="j${s.id}"><b>J${sh.n}</b><span>${esc(title(sh.name))}</span>${res ? `<em>${res}</em>` : ''}</button>`;
   }).join('')}</div></div>`;
 }
 // ===== INICIO DE LA PESTAÑA PARTIDO: elegir jornada =====
 function homeTop() {
   const t = ffcvCfg() && ffcvCfg().name ? title(ffcvCfg().name).replace(/^[A-Z]\.[A-Z]\.\s*/i, '') : '';
-  return `<header class="top"><div class="matchup"><span class="us">Jornadas</span>${t ? `<span class="vs">${esc(t)}</span>` : ''}</div>${mcpState === 'none' ? '<button class="sync dirty" data-act="signin">Entrar con Google</button>' : ''}${calBtn()}${clasBtn()}</header>`
+  const many = teamsList().length > 1;
+  return `<header class="top">${many ? '<button class="matchup tappick" data-act="teamPicker" aria-label="Cambiar de equipo">' : '<div class="matchup">'}<span class="us">Jornadas</span>${t ? `<span class="vs">${esc(t)}</span>` : ''}${many ? '</button>' : '</div>'}${mcpState === 'none' ? '<button class="sync dirty" data-act="signin">Entrar con Google</button>' : ''}${calBtn()}${clasBtn()}</header>`
     + (UI.err.auth ? `<div class="banner err">${esc(UI.err.auth)}</div>` : '') + (UI.err.ffcv ? `<div class="banner err">${esc(UI.err.ffcv)}</div>` : '');
 }
 // Jornadas del Excel + descansos, con los datos de la federación (fecha, hora, casa/fuera)
@@ -2230,7 +2241,7 @@ function homeView() {
   const rows = it.map(x => {
     const mk = x.d && inOrder ? MESES[x.d.getMonth()] : ''; const sep = mk && mk !== lastM ? `<div class="hmonth">${mk}</div>` : ''; if (mk) lastM = mk;
     if (x.rest) return sep + `<div class="hrow rest"><span class="cj">J${x.n}</span><span class="crest none"><b>—</b></span><span class="hname">Descanso<small class="cap1">${x.d ? when(x) : ''}</small></span></div>`;
-    return sep + `<button class="hrow ${rc(x)} ${next && x.n === next.n ? 'next' : ''}" ${go(x)}><span class="cj">J${x.n}</span>${crestHtml(x.rival)}<span class="hname">${esc(title(x.rival))}<small>${ha(x)}<span class="cap1">${when(x)}</span>${x.hora && !x.final ? ` · ${esc(x.hora)}` : ''}</small></span>${x.dirty ? '<span class="hdirty" title="Cambios sin guardar"></span>' : ''}${x.final ? `<b class="cres">${x.final.join('-')}</b>` : x.live ? '<span class="hlive">En juego</span>' : ''}</button>`;
+    return sep + `<button class="hrow ${rc(x)} ${next && x.n === next.n ? 'next' : ''}" ${go(x)}><span class="cj">J${x.n}</span>${crestHtml(x.rival)}<span class="hname">${esc(title(x.rival))}<small>${ha(x)}<span class="cap1">${when(x)}</span>${x.hora && !x.final ? ` · ${esc(x.hora)}` : ''}</small></span>${x.dirty ? '<span class="hdirty" title="Cambios sin guardar"></span>' : ''}${x.final ? `<b class="cres">${haScore(x.final, x.home)}</b>` : x.live ? '<span class="hlive">En juego</span>' : ''}</button>`;
   }).join('');
   return `<section class="pad">${hero}<div class="card hlist"><div class="eyebrow">Todas las jornadas</div>${rows}</div></section>`;
 }
@@ -2274,6 +2285,8 @@ const restDays = () => FFCV_SNAP && FFCV_SNAP.cal ? FFCV_SNAP.cal.filter(x => /d
 const ffcvFor = m => { const f = calOf(m.title); return f ? { j: f[0], fecha: f[1], hora: f[2], local: f[3], visit: f[4], campo: f[5], acta: f[6] } : null; };
 const awayOf = t => { const f = calOf(t); return !!f && !isOurs(f[3]); };
 // convierte un marcador del Excel (local - visitante) a "nosotras - rival"
+// Marcador en orden local-visitante a partir de [nuestros, suyos] (home: jugamos en casa; null = no se sabe)
+const haScore = (f, home, sep = '-') => f ? (home === false ? `${f[1]}${sep}${f[0]}` : `${f[0]}${sep}${f[1]}`) : '';
 const ourView = (s, away) => { const m = str(s).match(/(\d+)\s*-\s*(\d+)/); if (!m) return str(s); return away ? `${m[2]} - ${m[1]}` : `${m[1]} - ${m[2]}`; };
 const ffcvAppUrl = f => `https://resultadosffcv.isquad.es/partido.php?id_competition=${(ffcvCfg() || {}).c}&id_partido=${f.acta}&id_torneo=${(ffcvCfg() || {}).g}`;
 const ffcvWebUrl = f => { const c = ffcvCfg() || {}; return `https://ffcv.es/competiciones/?view=partidos&cod_temporada=${c.t || ''}&cod_competicion=${c.c}&cod_grupo=${c.g}&cod_jornada=${f.j}#partidos`; };
@@ -2311,7 +2324,7 @@ function scoutCard(m) {
   const other = Object.values(S.stats.sums).filter(s => s && s.rkey === key && String(s.id) !== String(m.sheetId) && s.played);
   if (!other.length) return '';
   return other.map(s => `<div class="card scout"><div class="eyebrow">Ya jugamos contra ellas · J${s.n}</div>
-    <div class="scoutres"><b>${s.final ? s.final.join(' – ') : '—'}</b><span>${esc(s.rivalForm || 'Sistema sin apuntar')}</span></div>
+    <div class="scoutres"><b>${s.final ? haScore(s.final, !awayOf(s.title), ' – ') : '—'}</b><span>${esc(s.rivalForm || 'Sistema sin apuntar')}</span></div>
     ${s.rivalPlayers.length ? `<ul class="scoutlist">${s.rivalPlayers.map(p => `<li><span class="disc sm">${esc(p.dorsal)}</span><b>${esc(title(p.name))}</b> <small>${esc(p.pos)}</small> <em>${esc(p.note)}</em></li>`).join('')}</ul>` : ''}
     ${s.obs ? `<p class="muted small">${esc(s.obs.slice(0, 220))}${s.obs.length > 220 ? '…' : ''}</p>` : ''}</div>`).join('');
 }
@@ -2623,7 +2636,7 @@ function teamStats(A) {
   const top = (k, n = 5) => [...A.players].filter(p => p[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, n);
   return `<div class="tiles">${tiles.map(([l, v]) => `<div class="tile"><small>${l}</small><b>${v}</b></div>`).join('')}</div>
     <div class="card"><div class="eyebrow">Resultados</div><div class="results">${[...A.games, ...restDays().filter(r => A.games.some(g => g.n > r.n))].sort((a, b) => a.n - b.n).map(g => { if (!g.id) return `<div class="res rest"><small>J${g.n}</small><b>—</b><span>Descanso</span></div>`; const f = g.final; const r = !f ? '' : f[0] > f[1] ? 'w' : f[0] === f[1] ? 'd' : 'l';
-      return `<button class="res ${r}" data-act="openJ" data-id="${g.id}" data-go="1"><i>${{ w: 'V', d: 'E', l: 'D' }[r] || ''}</i><small>J${g.n}</small><b>${f ? f.join('-') : '—'}</b><span>${esc(title(sheetShort(g.title).name))}</span></button>`; }).join('')}</div>
+      return `<button class="res ${r}" data-act="openJ" data-id="${g.id}" data-go="1"><i>${{ w: 'V', d: 'E', l: 'D' }[r] || ''}</i><small>J${g.n}</small><b>${f ? haScore(f, !awayOf(g.title)) : '—'}</b><span>${esc(title(sheetShort(g.title).name))}</span></button>`; }).join('')}</div>
       <p class="muted small">V ganado · E empate · D derrota. Toca uno para abrir la jornada. Porterías a cero: <b>${t.cs}</b>.</p></div>
     <div class="card"><div class="eyebrow">Goles por parte</div>
       <div class="halves"><div><small>1ª parte</small><b>${t.gf1}<i>:</i>${t.gc1}</b></div><div><small>2ª parte</small><b>${t.gf2}<i>:</i>${t.gc2}</b></div></div></div>
@@ -2645,7 +2658,7 @@ function playersStats(A) {
 }
 function rivalStats(A) {
   return A.games.map(g => `<div class="card scout"><div class="eyebrow">J${g.n} · ${esc(title(g.rival))}</div>
-    <div class="scoutres"><b>${g.final ? g.final.join(' – ') : '—'}</b><span>${esc(g.rivalForm || 'Sistema sin apuntar')}</span></div>
+    <div class="scoutres"><b>${g.final ? haScore(g.final, !awayOf(g.title), ' – ') : '—'}</b><span>${esc(g.rivalForm || 'Sistema sin apuntar')}</span></div>
     ${g.rivalPlayers.length ? `<ul class="scoutlist">${g.rivalPlayers.map(p => `<li><span class="disc sm">${esc(p.dorsal)}</span><b>${esc(title(p.name))}</b> <small>${esc(p.pos)}</small> ${p.goals ? `<small>${esc(p.goals)} gol</small>` : ''} ${p.cards ? `<small>${esc(p.cards)}</small>` : ''} <em>${esc(p.note)}</em></li>`).join('')}</ul>` : '<p class="muted small">Sin jugadoras destacadas apuntadas.</p>'}</div>`).join('');
 }
 
@@ -2704,9 +2717,9 @@ function scoutView(forceCod = null, embedded = false, noRes = false) {
     ${sanc.length ? `<ul class="slist">${sanc.map(s => `<li class="${s.pend ? 'bad' : ''}"><b>${esc(s.n)}</b><span>${esc(s.motivo)} · ${s.partidos} partido${s.partidos > 1 ? 's' : ''}</span><em>${s.pend ? `No debería jugar: le ${s.pend > 1 ? 'quedan ' + s.pend + ' partidos' : 'queda 1 partido'}` : 'Ya cumplida'}</em></li>`).join('')}</ul>` : '<p class="muted small">Sin sanciones publicadas por el comité para este equipo.</p>'}
     ${cards.some(p => p.y >= 4) ? `<p class="small">Con 4 amarillas (cerca del ciclo): ${cards.filter(p => p.y >= 4).map(p => `<b>${esc(p.n)}</b>`).join(', ')}</p>` : ''}
   </div>
-  ${noRes ? (head2.length ? `<div class="card"><div class="eyebrow">Contra nosotras</div><p class="small">${head2.map(r => `<b>${r.ga}-${r.gf}</b> (J${r.j})`).join(', ')}</p></div>` : '') : `<div class="card"><div class="eyebrow">Últimos resultados</div>
-    <ul class="rlist">${res.slice(0, 6).map(r => `<li>${pill(r.r)}<small>J${r.j}</small><span>${r.home ? 'vs' : 'en'} ${esc(title(r.opp))}</span><b>${r.gf}-${r.ga}</b></li>`).join('') || '<li class="muted small">Sin partidos jugados.</li>'}</ul>
-    ${head2.length ? `<p class="small">Contra nosotras: ${head2.map(r => `<b>${r.ga}-${r.gf}</b> (J${r.j})`).join(', ')}</p>` : ''}</div>`}
+  ${noRes ? (head2.length ? `<div class="card"><div class="eyebrow">Contra nosotras</div><p class="small">${head2.map(r => `<b>${r.home ? `${r.gf}-${r.ga}` : `${r.ga}-${r.gf}`}</b> (J${r.j})`).join(', ')}</p></div>` : '') : `<div class="card"><div class="eyebrow">Últimos resultados</div>
+    <ul class="rlist">${res.slice(0, 6).map(r => `<li>${pill(r.r)}<small>J${r.j}</small><span>${r.home ? 'vs' : 'en'} ${esc(title(r.opp))}</span><b>${r.home ? `${r.gf}-${r.ga}` : `${r.ga}-${r.gf}`}</b></li>`).join('') || '<li class="muted small">Sin partidos jugados.</li>'}</ul>
+    ${head2.length ? `<p class="small">Contra nosotras: ${head2.map(r => `<b>${r.home ? `${r.gf}-${r.ga}` : `${r.ga}-${r.gf}`}</b> (J${r.j})`).join(', ')}</p>` : ''}</div>`}
   <div class="card"><div class="eyebrow">Goleadoras</div>
     ${scorers.length ? `<ul class="plist2">${scorers.slice(0, 8).map(p => row(p, `<span class="num">${p.g}${p.pen ? `<small> (${p.pen} pen.)</small>` : ''}</span><small class="muted">${p.pj} PJ</small>`)).join('')}</ul>` : '<p class="muted small">Ningún gol registrado en las actas.</p>'}</div>
   <div class="card"><div class="eyebrow">Tarjetas</div>
@@ -2714,7 +2727,7 @@ function scoutView(forceCod = null, embedded = false, noRes = false) {
   <div class="card"><div class="eyebrow">Once más habitual</div>
     <ul class="plist2">${eleven.map(p => row(p, `<small class="muted">${p.ti}/${res.length} titular</small>${p.c ? ' <i class="cap inl">C</i>' : ''}`)).join('')}</ul></div>
   ${cod === ourCod() ? '' : `<div class="card"><div class="eyebrow">Contra los mismos rivales</div>
-    ${common.length ? `<ul class="clist">${common.map(x => `<li><b>${esc(title(x.name))}</b><span>Nosotras ${x.us.map(r => `${pill(r.r)}${r.gf}-${r.ga}`).join(' ')}</span><span>${esc(title(t[2]).replace(/^[A-Z]\.[A-Z]\.(?:[A-Z]\.)?\s*/i, ''))} ${x.them.map(r => `${pill(r.r)}${r.gf}-${r.ga}`).join(' ')}</span></li>`).join('')}</ul>` : '<p class="muted small">Todavía no hay rivales en común.</p>'}</div>`}
+    ${common.length ? `<ul class="clist">${common.map(x => `<li><b>${esc(title(x.name))}</b><span>Nosotras ${x.us.map(r => `${pill(r.r)}${r.home ? `${r.gf}-${r.ga}` : `${r.ga}-${r.gf}`}`).join(' ')}</span><span>${esc(title(t[2]).replace(/^[A-Z]\.[A-Z]\.(?:[A-Z]\.)?\s*/i, ''))} ${x.them.map(r => `${pill(r.r)}${r.home ? `${r.gf}-${r.ga}` : `${r.ga}-${r.gf}`}`).join(' ')}</span></li>`).join('')}</ul>` : '<p class="muted small">Todavía no hay rivales en común.</p>'}</div>`}
   <p class="muted small center">Datos de las actas y clasificación de la FFCV a ${esc(new Date(FFCV_SNAP.at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }))}. Pídeme en el chat que los actualice.</p>`;
 }
 
@@ -3159,7 +3172,7 @@ function renderCalDay(root, s) {
   root.classList.add('open');
   const fecha = `${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][x.d.getDay()]} ${x.d.getDate()} de ${MESES[x.d.getMonth()]}`;
   const r = x.final ? (x.final[0] > x.final[1] ? 'w' : x.final[0] === x.final[1] ? 'd' : 'l') : '';
-  const body = `<div class="cdhead">${crestHtml(x.rival, 'big')}<div><b>${esc(title(x.rival))}</b><span class="cdha"><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i>${x.home ? 'En casa' : 'Fuera'}</span></div>${x.final ? `<em class="cdres ${r}">${x.final.join('-')}</em>` : ''}</div>
+  const body = `<div class="cdhead">${crestHtml(x.rival, 'big')}<div><b>${esc(title(x.rival))}</b><span class="cdha"><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i>${x.home ? 'En casa' : 'Fuera'}</span></div>${x.final ? `<em class="cdres ${r}">${haScore(x.final, x.home)}</em>` : ''}</div>
     <dl class="cdinfo"><div><dt>Fecha</dt><dd>${esc(fecha)}</dd></div>${x.hora ? `<div><dt>Hora</dt><dd>${esc(x.hora)}${x.final ? '' : ` · citación ${esc(citOf(x.hora))}`}</dd></div>` : ''}${x.campo ? `<div><dt>Campo</dt><dd>${esc(title(lugarFmt(x.campo)))}</dd></div>` : ''}</dl>
     ${x.sh ? `<button class="btn primary wide" data-act="calOpenJ" data-id="${x.sh.id}">${IC.match} Abrir la jornada en Partido</button>` : fedOnly() ? '' : '<p class="muted small">Esta jornada no tiene hoja en el Excel.</p>'}
     ${(teamByName(x.rival) || [])[1] ? `<button class="btn ${x.sh ? 'ghost' : 'primary'} wide" data-act="calRival" data-v="${esc(teamByName(x.rival)[1])}">${IC.table} Ver ficha de ${esc(title(x.rival))}</button>` : ''}`;
@@ -3170,6 +3183,12 @@ function renderSheet() {
   const s = UI.sheet; const m = cur();
   if (s && s.type === 'calday') return renderCalDay(root, s);
   if (s && s.type === 'calmonth') return renderCalMonths(root);
+  if (s && s.type === 'teampick') {
+    root.classList.add('open');
+    const body = `<div class="tpick">${teamsList().sort((a, b) => a.title.localeCompare(b.title, 'es')).map(t => `<button class="tprow ${t.active ? 'on' : ''}" data-act="teamPickGo" data-id="${esc(t.id)}"><span><b>${esc(t.title)}</b>${t.fed ? '<small>Sin Excel · solo federación</small>' : '<small>Con Excel</small>'}</span>${t.active ? `<i class="tpok">${IC.check2}</i>` : ''}</button>`).join('')}</div>`;
+    root.innerHTML = `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div><div class="ph"><h3>Equipo</h3><button class="x" data-act="close" aria-label="Cerrar">×</button></div><div class="pb">${body}</div></div>`;
+    return;
+  }
   if (!s || !m) { root.innerHTML = ''; root.classList.remove('open'); return; }
   root.classList.add('open');
   const byId = rmap(m); const comp = compute(m, H());
@@ -3409,6 +3428,8 @@ const ACT = {
     S.settings.sid = prev; UI.editSid = false; UI.err.sid = null;
     guardSwitch(() => activateProfile(newId, { settings: { sid: newId, sheetTitle: title0, legacy: false } }));
   },
+  teamPicker() { openSheet({ type: 'teampick' }); },
+  teamPickGo(el) { const id = el.dataset.id; closeSheet(); if (!id || id === sid()) return; guardSwitch(() => activateProfile(id)); },
   teamPick(el) { const id = el.value; if (!id || id === sid()) return; guardSwitch(() => activateProfile(id)); },
   addTeam() { UI.addT = { q: '', sel: null, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer' }; loadCatalog(); render(); window.scrollTo(0, 0); },
   addTeamCancel() { UI.addT = null; render(); },
