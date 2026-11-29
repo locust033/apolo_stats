@@ -665,6 +665,13 @@ table.clas tbody tr { cursor: pointer; }
 .top.tight .calbtn + .calbtn { margin-left: 0; }
 .top.tight .sync + .calbtn, .top.tight .matchup + .calbtn { margin-left: 0; }
 
+.seg.three { display: grid; grid-template-columns: repeat(3, 1fr); }
+.trow em.fed { color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent); }
+table.fedp .stkin { min-width: 0; gap: 8px; }
+table.fedp .pn { display: grid; font-weight: 700; line-height: 1.15; white-space: normal; width: 118px; }
+table.fedp .pn small { font-size: 11px; color: var(--muted); font-weight: 600; }
+.trow em { white-space: nowrap; }
+
 </style>
 </head>
 <body>
@@ -1306,12 +1313,15 @@ const TOOLS = {
   update_spreadsheet: i => gfetch(`${S_(i)}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: i.requests }) }),
 };
 async function call(tool, input = {}, { read = false } = {}) {
+  if (fedOnly() && !(input && input.sid)) throw { message: 'Este equipo va sin Excel.' };
   try { return await TOOLS[tool](input); }
   catch (e) {
     if (read && e && e.retryable) { await new Promise(r => setTimeout(r, 900 + Math.random() * 900)); return TOOLS[tool](input); }
     throw e;
   }
 }
+// Equipo sin Excel: su identificador es «ffcv:<código del equipo>»
+const fedOnly = () => /^ffcv:/.test(str(S.settings.sid));
 const sid = () => { const v = str(S.settings.sid); const m = v.match(/\/d\/([a-zA-Z0-9_-]+)/); return m ? m[1] : v; };
 async function readRows(t) { const p = await call('get_values', { range: `${qs(t)}!A1:M140` }, { read: true }); return (p && p.values) || []; }
 const CIT_FORMULA = '=IF(D10="";"";D10-TIME(1;15;0))';
@@ -1437,6 +1447,7 @@ async function initAuth() {
   // token caducado (dura 1 h): se renueva solo, sin pantalla de Google
   if (!ready() && canSilent() && clientId()) return signIn('', { silent: true });
   mcpState = ready() ? 'ready' : 'none';
+  if (fedOnly()) { S.sheets = []; S.current = null; S.ui.home = true; render(); splashMsg('Datos de la federación…'); await loadFfcv(); render(); return; }
   render();
   if (!ready()) return;
   fetchHint();
@@ -1964,7 +1975,7 @@ function render() {
   const y = window.scrollY;
   const m = cur();
   // el «APOLO vs RIVAL» solo en la pestaña Partido; en las demás, solo el nombre de la pestaña
-  const home = S.ui.tab === 'match' && (S.ui.home || !m);
+  const home = S.ui.tab === 'match' && (S.ui.home || !m || fedOnly());
   const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}${clasBtn()}</header>`;
   app.innerHTML = head + `<main id="main">${home ? homeView() : S.ui.tab === 'match' ? matchView(m) : S.ui.tab === 'stats' ? statsView() : S.ui.tab === 'cal' ? calView() : S.ui.tab === 'clas' ? clasView() : settingsView()}</main>` + navbar();
   window.scrollTo(0, y);
@@ -2006,7 +2017,7 @@ function calItems() {
     const rest = /descansa/i.test(x[3] + ' ' + x[4]); const home = isOurs(x[3]);
     const sh = rest ? null : S.sheets.find(s => sheetShort(s.title).n === x[0]);
     const sum = sh && S.stats.sums[sh.id];
-    return { n: x[0], d: dmy(x[1]), hora: x[2], rest, home, rival: home ? x[4] : x[3], campo: x[5], sh, final: sum && sum.final };
+    return { n: x[0], d: dmy(x[1]), hora: x[2], rest, home, rival: home ? x[4] : x[3], campo: x[5], sh, final: (sum && sum.final) || (rest ? null : ourResult(x[0])) };
   }).filter(x => x.d).sort((a, b) => a.d - b.d);
 }
 function calStartMonth() {
@@ -2127,6 +2138,36 @@ function clasTeamView(cod) {
     <h3 class="h3 sect">Plantilla y estadísticas</h3>
     ${scoutView(cod, true, true)}</section>`;
 }
+// ===== EQUIPOS SIN EXCEL («solo federación») =====
+// Resultado de nuestro equipo en una jornada, sacado de las actas: [a favor, en contra]
+function ourResult(n) {
+  if (!FFCV_SNAP) return null; const c = ourCod();
+  const x = FFCV_SNAP.matches.find(r => r[0] === n && (r[2] === c || r[3] === c)); if (!x) return null;
+  const sc = scoreOf(x[6]); if (!sc) return null; return x[2] === c ? sc : [sc[1], sc[0]];
+}
+// Estadísticas de nuestras jugadoras con lo que dicen las actas
+function fedStatsView() {
+  const tabs = `<div class="seg">${[['equipo', 'Mi equipo'], ['scout', 'Rivales']].map(([k, l]) => `<button class="${(S.ui.stab === 'scout' ? 'scout' : 'equipo') === k ? 'on' : ''}" data-act="stab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (!FFCV_SNAP) return `<section class="pad">${tabs}<div class="card"><p class="muted">Todavía no hay datos de la federación de este equipo. Llegan en unos minutos después de añadirlo.</p></div></section>`;
+  if (S.ui.stab === 'scout') return `<section class="pad">${tabs}${scoutView()}</section>`;
+  const cod = ourCod(); const team = FFCV_SNAP.teams.find(t => t.cod === cod) || { pl: [], es: [] };
+  const t = standings('all').find(x => x.cod === cod) || {};
+  const P = team.pl.map(p => ({ n: nameFmt(p[0]), d: p[1], pos: p[2], pj: p[3], ti: p[4], g: p[5], pen: p[6], og: p[7], y: p[8], r: p[9], c: p[10] }));
+  const sk = S.ui.fedSort || 'pj', dir = S.ui.fedDir || 1;
+  const val = { n: p => p.n, d: p => +p.d || 0, pj: p => p.pj, ti: p => p.ti, g: p => p.g, y: p => p.y, r: p => p.r, c: p => p.c }[sk] || (p => p.pj);
+  P.sort((a, b) => { const x = val(a), y = val(b); const c = typeof x === 'string' ? x.localeCompare(y, 'es') : x - y; return (c * (['n', 'd'].includes(sk) ? 1 : -1) * dir) || b.pj - a.pj || a.n.localeCompare(b.n, 'es'); });
+  const th = (k, l, cls = '') => `<th class="${cls} ${sk === k ? 'on' : ''}" data-act="fedSort" data-k="${k}">${l}${sk === k ? `<i>${dir === 1 ? '▾' : '▴'}</i>` : ''}</th>`;
+  const esC = team.es.reduce((o, e) => (o[e] = (o[e] || 0) + 1, o), {}); const esTop = Object.entries(esC).sort((a, b) => b[1] - a[1])[0];
+  return `<section class="pad">${tabs}
+    <div class="card"><div class="eyebrow">Temporada · ${ffcvAge()}</div>
+      <div class="tiles"><div class="tile"><small>Posición</small><b>${t.pos ? t.pos + 'º' : '—'}</b></div><div class="tile"><small>Puntos</small><b>${t.pts ?? 0}</b></div><div class="tile"><small>V-E-D</small><b>${t.g ?? 0}-${t.e ?? 0}-${t.p ?? 0}</b></div><div class="tile"><small>Goles</small><b>${t.gf ?? 0}-${t.gc ?? 0}</b></div></div>
+      ${t.form && t.form.length ? `<div class="sumline"><span class="muted small">Últimos 5</span>${t.form.map(formPill).join('')}<span class="sp"></span>${esTop ? `<span class="muted small">Sistema <b>${esc(esTop[0])}</b></span>` : ''}</div>` : ''}</div>
+    <div class="card ctable"><div class="tscroll"><table class="clas fedp">
+      <thead><tr>${th('n', 'Jugadora', 'stk')}${th('pj', 'Conv.')}${th('ti', 'Tit.')}${th('g', 'Goles')}${th('y', 'TA')}${th('r', 'TR')}${th('c', 'Cap.')}</tr></thead>
+      <tbody>${P.map(p => `<tr><td class="stk"><div class="stkin"><span class="disc sm">${esc(p.d)}</span><span class="pn">${esc(p.n)}${p.pos ? `<small>${esc(p.pos)}</small>` : ''}</span></div></td>
+        <td>${p.pj}</td><td>${p.ti}</td><td>${p.g ? `<b>${p.g}</b>${p.pen ? `<small class="muted"> (${p.pen} p.)</small>` : ''}` : '0'}</td><td>${p.y}</td><td>${p.r}</td><td>${p.c}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Sin actas todavía.</td></tr>'}</tbody></table></div></div>
+    <p class="muted small center">Datos de las actas de la federación: convocatorias, titularidades, goles (p. = de penalti), tarjetas y capitanías. Los minutos, posiciones y asistencias solo se apuntan con un Excel conectado.</p></section>`;
+}
 function navbar() {
   const b = (t, ic, l) => `<button class="${S.ui.tab === t ? 'on' : ''}" data-act="tab" data-v="${t}" aria-label="${l}">${ic}<span>${l}</span></button>`;
   return `<nav class="bottom">${b('match', IC.match, 'Partido')}${b('stats', IC.stats, 'Estadísticas')}${b('settings', IC.gear, 'Ajustes')}</nav>`;
@@ -2156,6 +2197,10 @@ function homeTop() {
 }
 // Jornadas del Excel + descansos, con los datos de la federación (fecha, hora, casa/fuera)
 function homeItems() {
+  if (fedOnly()) {
+    return (FFCV_SNAP ? FFCV_SNAP.cal : []).map(x => { const rest = /descansa/i.test(x[3] + ' ' + x[4]); const home = isOurs(x[3]);
+      return { n: x[0], d: dmy(x[1]), hora: x[2], rest, home, rival: home ? x[4] : x[3], final: rest ? null : ourResult(x[0]) }; }).sort((a, b) => a.n - b.n);
+  }
   const items = S.sheets.map(sh => {
     const n = sheetShort(sh.title).n, f = calOf(sh.title), sum = S.stats.sums[sh.id], lm = S.matches[sh.id];
     const rival = f ? (isOurs(f[3]) ? f[4] : f[3]) : sheetShort(sh.title).name;
@@ -2165,23 +2210,27 @@ function homeItems() {
   return items.sort((a, b) => a.n - b.n);
 }
 function homeView() {
-  if (!sid() || !S.sheets.length || S.settings.build) return matchView(null);
+  if (!fedOnly() && (!sid() || !S.sheets.length || S.settings.build)) return matchView(null);
+  if (fedOnly() && !FFCV_SNAP) return `<section class="pad"><div class="card"><h3 class="h3">Preparando los datos</h3><p class="muted">Los datos de la federación de este equipo llegan en unos minutos. Vuelve a abrir la app en un rato.</p></div></section>`;
   const it = homeItems(); const dayName = d => ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()];
   const live = it.find(x => x.live); const next = live || it.find(x => !x.rest && !x.final);
+  const go = x => x.sh ? `data-act="openJ" data-go="1" data-id="${x.sh.id}"` : `data-act="calDay" data-n="${x.n}"`;
   const rc = x => !x.final ? '' : x.final[0] > x.final[1] ? 'w' : x.final[0] === x.final[1] ? 'd' : 'l';
   const ha = x => x.home == null ? '' : `<i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i>`;
   const when = x => x.d ? `${dayName(x.d)} ${x.d.getDate()} ${MESES[x.d.getMonth()].slice(0, 3)}` : '';
-  const hero = next ? `<button class="card hero" data-act="openJ" data-go="1" data-id="${next.sh.id}">
+  const hero = next ? `<button class="card hero" ${go(next)}>
       <div class="eyebrow">${next.live ? '<span class="livedot"></span>Partido en directo' : 'Próxima jornada'} · J${next.n}</div>
       <div class="herorow">${crestHtml(next.rival, 'big')}<div><b>${esc(title(next.rival))}</b>
         <span class="herometa">${ha(next)}${next.home == null ? '' : next.home ? 'En casa' : 'Fuera'}${next.d ? ` · <span class="cap1">${when(next)}</span>` : ''}${next.hora ? ` · ${esc(next.hora)}` : ''}</span>
         ${next.hora && !next.live ? `<span class="herometa">Citación ${esc(citOf(next.hora))}</span>` : ''}</div></div>
-      <span class="btn primary wide">${next.live ? 'Volver al directo' : 'Abrir jornada'}</span></button>` : '';
+      <span class="btn primary wide">${next.live ? 'Volver al directo' : next.sh ? 'Abrir jornada' : 'Ver detalles'}</span></button>` : '';
   let lastM = '';
+  // separadores por mes solo si las fechas van en orden (un partido aplazado los desordena)
+  const ds = it.filter(x => x.d).map(x => +x.d); const inOrder = ds.every((v, i) => !i || v >= ds[i - 1]);
   const rows = it.map(x => {
-    const mk = x.d ? MESES[x.d.getMonth()] : ''; const sep = mk && mk !== lastM ? `<div class="hmonth">${mk}</div>` : ''; if (mk) lastM = mk;
+    const mk = x.d && inOrder ? MESES[x.d.getMonth()] : ''; const sep = mk && mk !== lastM ? `<div class="hmonth">${mk}</div>` : ''; if (mk) lastM = mk;
     if (x.rest) return sep + `<div class="hrow rest"><span class="cj">J${x.n}</span><span class="crest none"><b>—</b></span><span class="hname">Descanso<small class="cap1">${x.d ? when(x) : ''}</small></span></div>`;
-    return sep + `<button class="hrow ${rc(x)} ${next && x.sh.id === next.sh.id ? 'next' : ''}" data-act="openJ" data-go="1" data-id="${x.sh.id}"><span class="cj">J${x.n}</span>${crestHtml(x.rival)}<span class="hname">${esc(title(x.rival))}<small>${ha(x)}<span class="cap1">${when(x)}</span>${x.hora && !x.final ? ` · ${esc(x.hora)}` : ''}</small></span>${x.dirty ? '<span class="hdirty" title="Cambios sin guardar"></span>' : ''}${x.final ? `<b class="cres">${x.final.join('-')}</b>` : x.live ? '<span class="hlive">En juego</span>' : ''}</button>`;
+    return sep + `<button class="hrow ${rc(x)} ${next && x.n === next.n ? 'next' : ''}" ${go(x)}><span class="cj">J${x.n}</span>${crestHtml(x.rival)}<span class="hname">${esc(title(x.rival))}<small>${ha(x)}<span class="cap1">${when(x)}</span>${x.hora && !x.final ? ` · ${esc(x.hora)}` : ''}</small></span>${x.dirty ? '<span class="hdirty" title="Cambios sin guardar"></span>' : ''}${x.final ? `<b class="cres">${x.final.join('-')}</b>` : x.live ? '<span class="hlive">En juego</span>' : ''}</button>`;
   }).join('');
   return `<section class="pad">${hero}<div class="card hlist"><div class="eyebrow">Todas las jornadas</div>${rows}</div></section>`;
 }
@@ -2551,6 +2600,7 @@ function cierreView(m) {
 
 // ---- Estadísticas ----
 function statsView() {
+  if (fedOnly()) return fedStatsView();
   const sums = S.sheets.map(s => S.stats.sums[s.id]).filter(Boolean);
   const A = aggregate(sums);
   const tabs = `<div class="seg">${[['equipo', 'Equipo'], ['jugadoras', 'Jugadoras'], ['scout', 'Rival'], ['rivales', 'Notas']].map(([k, l]) => `<button class="${S.ui.stab === k ? 'on' : ''}" data-act="stab" data-v="${k}">${l}</button>`).join('')}</div>`;
@@ -2687,8 +2737,9 @@ function settingsView() {
       ? teamsBlock()
       : field('Google Sheet (pega el enlace)', `<input id="sidInput" value="" placeholder="https://docs.google.com/spreadsheets/d/…" autocapitalize="off" autocorrect="off"><div class="acts"><button class="btn primary" data-act="saveSid">${S.settings.sid ? 'Añadir este equipo' : 'Conectar este Excel'}</button>${S.settings.sid ? '<button class="btn ghost" data-act="cancelSid">Cancelar</button>' : ''}</div>`)}
     ${UI.err.sid ? `<div class="banner err">${esc(UI.err.sid)}</div>` : ''}
-    <div class="acts">${ready() ? '<button class="btn" data-act="reconnect">Volver a leer las jornadas</button>' : '<button class="btn primary" data-act="signin">Entrar con Google</button>'}</div>
+    ${fedOnly() ? '' : `<div class="acts">${ready() ? '<button class="btn" data-act="reconnect">Volver a leer las jornadas</button>' : '<button class="btn primary" data-act="signin">Entrar con Google</button>'}</div>`}
     ${UI.err.sheets ? `<p class="muted small">${esc(UI.err.sheets)}</p>` : ''}</div>
+    ${fedOnly() ? `<div class="card"><h3 class="h3">Sin Excel</h3><p class="muted small">Este equipo solo usa los datos de la federación: jornadas, calendario, clasificación y estadísticas de las actas. Si conectas un Excel, tendrás también convocatorias, once, directo y todas las estadísticas, como en el juvenil.</p><button class="btn primary wide" data-act="fedConnect">Conectar un Excel</button></div></section>` : `
     <div class="card"><h3 class="h3">Partido</h3>
     ${field('Duración de cada parte', `<select data-bind="@settings.half">${[25, 30, 35, 40, 45].map(n => `<option value="${n}" ${+S.settings.half === n ? 'selected' : ''}>${n} minutos</option>`).join('')}</select>`)}
     </div>
@@ -2700,7 +2751,7 @@ function settingsView() {
     <li><b>Cambios volantes</b>: una jugadora que sale puede volver a entrar; los minutos se suman.</li>
     <li><b>GP</b>: goles en propia puerta. <b>CAP</b>: columna nueva que se crea al guardar cada jornada.</li>
     <li>Las jugadoras de otro equipo se añaden en una fila nueva bajo la última jugadora, con el mismo formato.</li></ul></div>
-    <button class="link danger" data-act="askWipe">Borrar los datos de este equipo guardados en el móvil</button></section>`;
+    <button class="link danger" data-act="askWipe">Borrar los datos de este equipo guardados en el móvil</button></section>`}`;
 }
 
 // ===== AVISOS (notificaciones push) =====
@@ -2846,7 +2897,7 @@ function catSearch(q) {
 }
 function addTeamView() {
   const a = UI.addT;
-  const head = `<div class="card"><div class="row-between"><h3 class="h3">Añadir equipo</h3><button class="link" data-act="addTeamCancel">Cancelar</button></div>`;
+  const head = `<div class="card"><div class="row-between"><h3 class="h3">${a.convert ? 'Conectar un Excel' : 'Añadir equipo'}</h3><button class="link" data-act="addTeamCancel">Cancelar</button></div>`;
   if (!a.sel) {
     const res = catSearch(a.q);
     return `${head}<p class="muted small">Busca el equipo tal y como sale en la federación (nombre, categoría o competición). Por ejemplo: «Apolo regional».</p>
@@ -2857,16 +2908,18 @@ function addTeamView() {
       ${CAT && a.q.length >= 2 && !res.length ? '<p class="muted small">No encuentro ese equipo. Prueba con menos palabras.</p>' : ''}</div></div>`;
   }
   const t = a.sel;
-  return `${head}<div class="selteam"><b>${esc(t.name)}</b><small>${esc(t.comp)} · ${esc(t.grupo)} · temporada ${CAT ? esc(CAT.t) : ''}</small><button class="link small" data-act="addTeamUnpick">Cambiar</button></div>
+  const modes = [['new', 'Crear uno nuevo'], ['link', 'Ya tengo uno'], ...(a.convert ? [] : [['none', 'Sin Excel']])];
+  return `${head}<div class="selteam"><b>${esc(t.name)}</b><small>${esc(t.comp)} · ${esc(t.grupo)}${CAT ? ` · temporada ${esc(CAT.t)}` : ''}</small>${a.convert ? '' : '<button class="link small" data-act="addTeamUnpick">Cambiar</button>'}</div>
     <h4 class="h4">Excel del equipo</h4>
-    <div class="seg two"><button class="${a.mode === 'new' ? 'on' : ''}" data-act="addTeamMode" data-v="new">Crear uno nuevo</button><button class="${a.mode === 'link' ? 'on' : ''}" data-act="addTeamMode" data-v="link">Ya tengo uno</button></div>
+    <div class="seg ${modes.length === 3 ? 'three' : 'two'}">${modes.map(([v, l]) => `<button class="${a.mode === v ? 'on' : ''}" data-act="addTeamMode" data-v="${v}">${l}</button>`).join('')}</div>
     ${a.mode === 'new' ? `<p class="muted small">Se crea un Google Sheet en tu Drive con el mismo formato que el del juvenil: una hoja por jornada con el rival, y la plantilla de la federación con nombres y dorsales.</p>`
+      : a.mode === 'none' ? `<p class="muted small">Sin Excel tendrás las jornadas, el calendario, la clasificación y las estadísticas de las actas de la federación, pero no la convocatoria, el once ni el directo. Podrás conectar un Excel cuando quieras desde Ajustes.</p>`
       : field('Enlace del Google Sheet', `<input id="addLink" value="${esc(a.link)}" placeholder="https://docs.google.com/spreadsheets/d/…" autocapitalize="off" autocorrect="off">`)}
-    ${field('Duración de cada parte', `<select id="addHalf">${[25, 30, 35, 40, 45].map(n => `<option value="${n}" ${a.half === n ? 'selected' : ''}>${n} minutos</option>`).join('')}</select>`)}
+    ${a.mode === 'none' ? '' : `${field('Duración de cada parte', `<select id="addHalf">${[25, 30, 35, 40, 45].map(n => `<option value="${n}" ${a.half === n ? 'selected' : ''}>${n} minutos</option>`).join('')}</select>`)}
     ${field('Capitanas', `<select id="addCap"><option value="jer" ${a.capMode === 'jer' ? 'selected' : ''}>Por jerarquía</option><option value="rot" ${a.capMode === 'rot' ? 'selected' : ''}>Rotatorio</option></select>`)}
-    <p class="muted small">La lista de capitanas se elige luego en Ajustes, cuando ya esté la plantilla.</p>
+    <p class="muted small">La lista de capitanas se elige luego en Ajustes, cuando ya esté la plantilla.</p>`}
     ${a.msg ? `<div class="banner ${a.err ? 'err' : ''}">${esc(a.msg)}</div>` : ''}
-    <button class="btn primary wide big" data-act="addTeamGo" ${a.busy ? 'disabled' : ''}>${a.busy ? ballSpin() + ' Añadiendo…' : 'Añadir equipo'}</button></div>`;
+    <button class="btn primary wide big" data-act="addTeamGo" ${a.busy ? 'disabled' : ''}>${a.busy ? ballSpin() + (a.convert ? ' Conectando…' : ' Añadiendo…') : a.convert ? 'Conectar el Excel' : 'Añadir equipo'}</button></div>`;
 }
 async function addTeamGo() {
   const a = UI.addT; if (!a || !a.sel || a.busy) return;
@@ -2882,8 +2935,13 @@ async function addTeamGo() {
       await setAvisosKeyApp('equipo', JSON.stringify(cfg), main, v => { try { return JSON.parse(v).team === cfg.team; } catch (e) { return false; } });
       await setAvisosKeyApp('ffcv_sync:' + cfg.team, new Date().toISOString(), main);
     }
-    // 2) el Excel
+    // 2) el Excel (o ninguno)
     let newId, title0;
+    if (a.mode === 'none') {
+      newId = 'ffcv:' + cfg.team; title0 = `${title(cfg.name)} · ${cfg.comp}`;
+      UI.addT = null; activateProfile(newId, { settings: { sid: newId, sheetTitle: title0, legacy: false, ffcv: cfg } }, false, 'Cargando el equipo…');
+      return;
+    }
     if (a.mode === 'link') {
       const m = a.link.match(/\/d\/([a-zA-Z0-9_-]+)/); newId = m ? m[1] : (/^[a-zA-Z0-9_-]{20,}$/.test(a.link) ? a.link : '');
       if (!newId) throw { message: 'Eso no parece un enlace de Google Sheets.' };
@@ -2896,7 +2954,8 @@ async function addTeamGo() {
     }
     const tpl = await templateRef();
     const done = () => { UI.addT = null; };
-    guardSwitch(() => { done(); activateProfile(newId, { settings: { sid: newId, sheetTitle: title0, legacy: false, ffcv: cfg, half: a.half, capMode: a.capMode, captains: [], build: a.mode === 'new' ? tpl : null } }); });
+    const go = () => { done(); activateProfile(newId, { settings: { sid: newId, sheetTitle: title0, legacy: false, ffcv: cfg, half: a.half, capMode: a.capMode, captains: [], build: a.mode === 'new' ? tpl : null } }, !!a.convert && a.convert === sid()); };
+    if (a.convert) go(); else guardSwitch(go);
     a.busy = false;
   } catch (e) { a.busy = false; a.err = true; a.msg = e.message || errText(e); render(); }
 }
@@ -2981,11 +3040,11 @@ const PROFILE_KEYS = ['sheets', 'current', 'matches', 'extrasPool', 'stats'];
 const PROFILE_SETTINGS = ['sid', 'sheetTitle', 'captains', 'capMode', 'half', 'legacy', 'ffcv', 'build', 'hasAvisos', 'hasFfcvTab', 'hasApp'];
 function profileSnapshot() { const o = { settings: {} }; for (const k of PROFILE_KEYS) o[k] = S[k]; for (const k of PROFILE_SETTINGS) if (S.settings[k] !== undefined) o.settings[k] = S.settings[k]; return o; }
 function teamsList() {
-  const l = Object.entries(S.profiles || {}).map(([id, p]) => ({ id, title: (p.settings && p.settings.sheetTitle) || 'Excel' }));
-  if (sid()) l.push({ id: sid(), title: S.settings.sheetTitle || 'Excel conectado', active: true });
+  const l = Object.entries(S.profiles || {}).map(([id, p]) => ({ id, title: (p.settings && p.settings.sheetTitle) || 'Excel', fed: /^ffcv:/.test(id) }));
+  if (sid()) l.push({ id: sid(), title: S.settings.sheetTitle || 'Excel conectado', active: true, fed: fedOnly() });
   return l.sort((a, b) => a.title.localeCompare(b.title, 'es'));
 }
-function activateProfile(id, fresh = null, dropCurrent = false) {
+function activateProfile(id, fresh = null, dropCurrent = false, msg = null) {
   S.profiles = S.profiles || {};
   if (sid() && !dropCurrent) S.profiles[sid()] = profileSnapshot();
   const p = S.profiles[id] || fresh || { settings: { sid: id, legacy: false } };
@@ -2998,7 +3057,7 @@ function activateProfile(id, fresh = null, dropCurrent = false) {
   UI.sheet = null; UI.pickIn = null; UI.pickMove = null; UI.editSid = false; UI.err = {}; AV.loaded = false; AV.loading = false;
   FFCV_SNAP = null; loadFfcvCache();
   S.ui.tab = 'match'; S.ui.scoutCod = null; S.ui.home = S.settings.startView !== 'next';
-  persist(); render(); withSplash(initAuth(), 'Cargando el Excel del equipo…');
+  persist(); render(); withSplash(initAuth(), msg || (/^ffcv:/.test(id) ? 'Cargando el equipo…' : 'Cargando el Excel del equipo…'));
 }
 // Antes de cambiar de equipo: si hay jornadas sin guardar, pregunta
 function guardSwitch(fn) {
@@ -3009,10 +3068,10 @@ function guardSwitch(fn) {
 function teamsBlock() {
   const l = teamsList();
   const lock = `<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
-  return `<div class="fld"><span>Equipo (Google Sheet)</span>
-    ${l.length > 1 ? `<select class="teamsel">${l.map(t => `<option value="${esc(t.id)}" ${t.active ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select>`
+  return `<div class="fld"><span>Equipo</span>
+    ${l.length > 1 ? `<select class="teamsel">${l.map(t => `<option value="${esc(t.id)}" ${t.active ? 'selected' : ''}>${esc(t.title)}${t.fed ? ' · sin Excel' : ''}</option>`).join('')}</select>`
       : `<div class="locked">${lock}<b>${esc(S.settings.sheetTitle || 'Excel conectado')}</b></div>`}</div>
-    <div class="tlist"><div class="eyebrow">Equipos en la app</div>${l.map(t => `<div class="trow"><span>${esc(t.title)}${t.active ? ' <em>en uso</em>' : ''}</span><button class="link danger small" data-act="askRemoveTeam" data-id="${esc(t.id)}">Quitar</button></div>`).join('')}</div>
+    <div class="tlist"><div class="eyebrow">Equipos en la app</div>${l.map(t => `<div class="trow"><span>${esc(t.title)}${t.fed ? ' <em class="fed">sin Excel</em>' : ''}${t.active ? ' <em>en uso</em>' : ''}</span><button class="link danger small" data-act="askRemoveTeam" data-id="${esc(t.id)}">Quitar</button></div>`).join('')}</div>
     <div class="acts"><button class="btn" data-act="addTeam">+ Añadir otro equipo</button></div>`;
 }
 
@@ -3102,7 +3161,8 @@ function renderCalDay(root, s) {
   const r = x.final ? (x.final[0] > x.final[1] ? 'w' : x.final[0] === x.final[1] ? 'd' : 'l') : '';
   const body = `<div class="cdhead">${crestHtml(x.rival, 'big')}<div><b>${esc(title(x.rival))}</b><span class="cdha"><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i>${x.home ? 'En casa' : 'Fuera'}</span></div>${x.final ? `<em class="cdres ${r}">${x.final.join('-')}</em>` : ''}</div>
     <dl class="cdinfo"><div><dt>Fecha</dt><dd>${esc(fecha)}</dd></div>${x.hora ? `<div><dt>Hora</dt><dd>${esc(x.hora)}${x.final ? '' : ` · citación ${esc(citOf(x.hora))}`}</dd></div>` : ''}${x.campo ? `<div><dt>Campo</dt><dd>${esc(title(lugarFmt(x.campo)))}</dd></div>` : ''}</dl>
-    ${x.sh ? `<button class="btn primary wide" data-act="calOpenJ" data-id="${x.sh.id}">${IC.match} Abrir la jornada en Partido</button>` : '<p class="muted small">Esta jornada no tiene hoja en el Excel.</p>'}`;
+    ${x.sh ? `<button class="btn primary wide" data-act="calOpenJ" data-id="${x.sh.id}">${IC.match} Abrir la jornada en Partido</button>` : fedOnly() ? '' : '<p class="muted small">Esta jornada no tiene hoja en el Excel.</p>'}
+    ${(teamByName(x.rival) || [])[1] ? `<button class="btn ${x.sh ? 'ghost' : 'primary'} wide" data-act="calRival" data-v="${esc(teamByName(x.rival)[1])}">${IC.table} Ver ficha de ${esc(title(x.rival))}</button>` : ''}`;
   root.innerHTML = `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div><div class="ph"><h3>Jornada ${x.n}</h3><button class="x" data-act="close" aria-label="Cerrar">×</button></div><div class="pb">${body}</div></div>`;
 }
 function renderSheet() {
@@ -3261,13 +3321,16 @@ const ACT = {
   startView(el) { S.settings.startView = el.dataset.v; persist(); render(); },
   calPickMonth() { openSheet({ type: 'calmonth' }); },
   calSetMonth(el) { S.ui.calMonth = el.dataset.v; UI.sheet = null; persist(); renderSheet(); render(); },
+  calRival(el) { UI.sheet = null; renderSheet(); if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = el.dataset.v; persist(); render(); window.scrollTo(0, 0); },
+  fedSort(el) { const k = el.dataset.k; if (S.ui.fedSort === k) S.ui.fedDir = -(S.ui.fedDir || 1); else { S.ui.fedSort = k; S.ui.fedDir = 1; } persist(); render(); },
+  fedConnect() { UI.addT = { q: '', sel: S.settings.ffcv, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer', convert: sid() }; render(); window.scrollTo(0, 0); },
   calDay(el) { openSheet({ type: 'calday', n: +el.dataset.n }); },
   calOpenJ(el) { UI.sheet = null; renderSheet(); S.ui.tab = 'match'; S.ui.home = false; UI.unlocked = {}; UI.editStats = {}; UI.rpEdit = null; S.ui.railOpen = false; UI.sync = null; openMatch(el.dataset.id); window.scrollTo(0, 0); },
   async calRefresh() {
     if (!ready()) return signIn('');
     UI.calBusy = true; render();
     try {
-      await refreshSheets(); await loadFfcv(); await loadStats(true);
+      if (!fedOnly()) await refreshSheets(); await loadFfcv(); if (!fedOnly()) await loadStats(true);
       try { await setAvisosKeyApp(S.settings.hasAvisos ? 'ffcv_sync' : 'ffcv_sync:' + ourCod(), new Date().toISOString(), mainSid()); UI.ffcvAsked = true; } catch (e) {}
       showToast('Jornadas releídas del Excel. Pedidos también los datos nuevos de la federación: llegan en unos minutos.');
     } catch (e) { showToast('No se pudo actualizar: ' + errText(e)); }
@@ -3347,7 +3410,7 @@ const ACT = {
     guardSwitch(() => activateProfile(newId, { settings: { sid: newId, sheetTitle: title0, legacy: false } }));
   },
   teamPick(el) { const id = el.value; if (!id || id === sid()) return; guardSwitch(() => activateProfile(id)); },
-  addTeam() { UI.addT = { q: '', sel: null, mode: 'new', link: '', busy: false, msg: '' }; loadCatalog(); render(); window.scrollTo(0, 0); },
+  addTeam() { UI.addT = { q: '', sel: null, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer' }; loadCatalog(); render(); window.scrollTo(0, 0); },
   addTeamCancel() { UI.addT = null; render(); },
   pickTeam(el) { const a = UI.addT; const c = CAT && CAT.comps.find(x => x.c === el.dataset.c); const g = c && c.groups.find(x => x.g === el.dataset.g); const t = g && g.teams.find(x => x[0] === el.dataset.team); if (!t) return; a.sel = { t: CAT.t, c: c.c, g: g.g, team: t[0], name: t[1], comp: c.n, grupo: g.n }; a.half = c.min && c.partes ? Math.round(c.min / c.partes) : 45; a.capMode = 'jer'; render(); },
   addTeamMode(el) { UI.addT.mode = el.dataset.v; render(); },

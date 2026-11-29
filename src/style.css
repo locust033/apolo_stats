@@ -644,3 +644,10 @@ table.clas tbody tr { cursor: pointer; }
 .top.tight .calbtn .ic { width: 20px; height: 20px; }
 .top.tight .calbtn + .calbtn { margin-left: 0; }
 .top.tight .sync + .calbtn, .top.tight .matchup + .calbtn { margin-left: 0; }
+
+.seg.three { display: grid; grid-template-columns: repeat(3, 1fr); }
+.trow em.fed { color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent); }
+table.fedp .stkin { min-width: 0; gap: 8px; }
+table.fedp .pn { display: grid; font-weight: 700; line-height: 1.15; white-space: normal; width: 118px; }
+table.fedp .pn small { font-size: 11px; color: var(--muted); font-weight: 600; }
+.trow em { white-space: nowrap; }
