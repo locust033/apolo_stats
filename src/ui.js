@@ -2539,7 +2539,17 @@ const splashMsg = t => { const e = document.querySelector('#splash .sp-msg'); if
 // Pantalla de carga otra vez (al conectar o cambiar de Excel): se crea de nuevo y entra con un fundido
 // Color de la franja de arriba del iPhone (meta theme-color): verde mientras se ve la pantalla de carga
 const THEME0 = [...document.querySelectorAll('meta[name="theme-color"]')].map(m => m.getAttribute('content'));
-function splashTheme(on) { document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => m.setAttribute('content', on ? '#22603b' : (THEME0[i] || '#eef1ea'))); }
+function splashTheme(on) {
+  // 1) etiqueta theme-color: se sustituye entera (algunas versiones de iOS no ven el cambio del atributo)
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => {
+    const n = document.createElement('meta'); n.name = 'theme-color'; if (m.media) n.media = m.media;
+    n.content = on ? '#22603b' : (THEME0[i] || '#eef1ea'); m.replaceWith(n);
+  });
+  // 2) fondo de la página: el iPhone pinta la franja de arriba (y la de abajo) con el color de fondo
+  for (const el of [document.documentElement, document.body]) if (el) el.style.backgroundColor = on ? '#22603b' : '';
+  // 3) un desplazamiento mínimo para que el iPhone vuelva a mirar el color de arriba
+  try { const y = window.scrollY; window.scrollTo(0, y + 1); requestAnimationFrame(() => window.scrollTo(0, y)); } catch (e) {}
+}
 if (document.getElementById('splash')) splashTheme(true); // arranque en frío
 function splashShow(msg = 'Cargando…') {
   let sp = $('#splash');
