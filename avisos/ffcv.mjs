@@ -4,9 +4,8 @@
 //  · Otros equipos añadidos desde la app (filas «equipo» de la pestaña AVISOS): en data/ffcv/<equipo>.json (lo sirve GitHub Pages).
 // Se actualiza solo cada 6 horas, o antes si la app lo pide (filas «ffcv_sync» / «ffcv_sync:<equipo>» en AVISOS).
 import fs from 'node:fs';
-import { configured, sheetsMeta, readRange, writeRange, clearRange, batchUpdate, setAvisosKey } from './lib.mjs';
+import { configured, readRange, setAvisosKey, appTeams } from './lib.mjs';
 
-const JUVENIL = { t: '22', c: '905431657', g: '905431660', team: '905446426' };
 import { get, pool, HEADERS } from './ffcvhttp.mjs';
 // Escudo de cada equipo: se descarga una vez a data/escudos/<cod>.<ext> (lo sirve GitHub Pages junto a la app)
 // Colores de las equipaciones: los del diseño de la federación (hex) o, si no hay, a partir del texto («AZUL Y NEGRO»)
@@ -152,46 +151,23 @@ const needs = (at, req) => FORCE || !at || (Date.now() - Date.parse(at)) / 3600e
 
 async function main() {
   if (!configured()) { console.log('Falta el secreto GOOGLE_SA.'); return; }
-  const sheets = await sheetsMeta();
-  const ffcv = sheets.find(s => s.title === 'FFCV');
-  const hasAv = sheets.some(s => s.title === 'AVISOS');
-  const av = hasAv ? await readRange("'AVISOS'!A1:B600") : [];
+  const av = await readRange("'AVISOS'!A1:B600").catch(() => []);
   const key = k => (av.find(r => r[0] === k) || [])[1] || '';
-  // 1) Juvenil → pestaña FFCV de su Excel
-  const at = ffcv ? ((await readRange("'FFCV'!A1:B1"))[0] || [])[1] : '';
-  if (!needs(at, key('ffcv_sync'))) console.log('Juvenil al día.');
-  else {
-    console.log('Actualizando juvenil…');
-    try {
-      const { rows, summary } = await build(JUVENIL);
-      const width = 13; const data = rows.map(r => { const o = r.slice(0, width); while (o.length < width) o.push(''); return o; });
-      if (!ffcv) await batchUpdate([{ addSheet: { properties: { title: 'FFCV', hidden: true, gridProperties: { rowCount: data.length + 200, columnCount: 14 } } } }]);
-      else if (ffcv.gridProperties.rowCount < data.length + 50) await batchUpdate([{ updateSheetProperties: { properties: { sheetId: ffcv.sheetId, gridProperties: { rowCount: data.length + 200, columnCount: 14 } }, fields: 'gridProperties.rowCount,gridProperties.columnCount' } }]);
-      await clearRange("'FFCV'!A1:N5000");
-      await writeRange(`'FFCV'!A1:M${data.length}`, data);
-      await writeRange("'FFCV'!N1", [[`ok · ${summary} · ${new Date().toISOString()}`]]);
-      if (hasAv) await setAvisosKey('ffcv_estado', `ok · ${summary} · ${new Date().toISOString()}`);
-      console.log('Juvenil:', summary);
-    } catch (e) {
-      console.error(e); process.exitCode = 1;
-      const msg = `error · ${String(e.message || e).slice(0, 200)} · ${new Date().toISOString()}`;
-      try { if (ffcv) await writeRange("'FFCV'!N1", [[msg]]); if (hasAv) await setAvisosKey('ffcv_estado', msg); } catch (e2) { console.error(e2); }
-    }
-  }
-  // 2) Otros equipos → data/ffcv/<equipo>.json
-  const teams = av.filter(r => r[0] === 'equipo' && r[1]).map(r => { try { return JSON.parse(r[1]); } catch (e) { return null; } }).filter(x => x && x.team && x.g && x.c);
+  const teams = await appTeams();
+  if (!teams.length) console.log('Sin equipos en EQUIPOS.');
   for (const cfg of teams) {
     const fat = fileAge(cfg.team);
-    if (!needs(fat, key('ffcv_sync:' + cfg.team) || key('ffcv_sync'))) { console.log(`${cfg.name || cfg.team} al día.`); continue; }
+    const req = [key('ffcv_sync:' + cfg.team), key('ffcv_sync')].filter(Boolean).sort().pop();
+    if (!needs(fat, req)) { console.log(`${cfg.name || cfg.team} al día.`); continue; }
     try {
       const { rows, summary } = await build({ t: cfg.t || '22', c: cfg.c, g: cfg.g, team: cfg.team });
       fs.mkdirSync('data/ffcv', { recursive: true });
       fs.writeFileSync(`data/ffcv/${cfg.team}.json`, JSON.stringify({ at: new Date().toISOString(), cfg, rows }));
-      if (hasAv) await setAvisosKey('ffcv_estado:' + cfg.team, `ok · ${summary} · ${new Date().toISOString()}`);
-      console.log(`${cfg.name || cfg.team}:`, summary);
+      await setAvisosKey('ffcv_estado:' + cfg.team, `ok · ${summary} · ${new Date().toISOString()}`);
+      console.log(`${cfg.name || cfg.team} (${cfg.comp || ''}):`, summary);
     } catch (e) {
       console.error(e); process.exitCode = 1;
-      if (hasAv) await setAvisosKey('ffcv_estado:' + cfg.team, `error · ${String(e.message || e).slice(0, 200)} · ${new Date().toISOString()}`);
+      await setAvisosKey('ffcv_estado:' + cfg.team, `error · ${String(e.message || e).slice(0, 200)} · ${new Date().toISOString()}`).catch(() => {});
     }
   }
 }

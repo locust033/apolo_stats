@@ -1,5 +1,5 @@
 name: Avisos Apolo
-# Cada 10 minutos: manda los avisos al móvil (martes de horarios y día de partido)
+# Manda los avisos al móvil (martes: próximos partidos; día de partido) usando la hoja «Stats Apolo app»
 # y actualiza los datos de la federación (cada 6 h, o cuando la app lo pide) y el catálogo de equipos (cada semana).
 on:
   schedule:
@@ -25,13 +25,13 @@ jobs:
         continue-on-error: true
         env:
           GOOGLE_SA: ${{ secrets.GOOGLE_SA }}
-          SHEET_ID: 1NIOy0FJE7ZojeUCjoY0qkNdH0_nSJNEnHTcigUdzGY0
+          SHEET_ID: 115JBmwTorpoUj9YwHPhcnxXSuiptudySyMDFVE_tE2w
       - name: Datos de la federación
         run: node avisos/ffcv.mjs
         continue-on-error: true
         env:
           GOOGLE_SA: ${{ secrets.GOOGLE_SA }}
-          SHEET_ID: 1NIOy0FJE7ZojeUCjoY0qkNdH0_nSJNEnHTcigUdzGY0
+          SHEET_ID: 115JBmwTorpoUj9YwHPhcnxXSuiptudySyMDFVE_tE2w
       - name: Catálogo de la federación
         run: node avisos/catalogo.mjs
         continue-on-error: true

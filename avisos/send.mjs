@@ -1,11 +1,12 @@
 // Avisos de la app Apolo: se ejecuta cada 10 minutos en GitHub Actions.
-// Lee el Excel (pestaña oculta AVISOS + hojas de jornada) y manda notificaciones push al móvil.
-//  · Martes a la hora elegida: recordatorio para actualizar los horarios de la próxima jornada.
+// Lee la hoja «Stats Apolo app» (AVISOS y EQUIPOS) y el calendario de la federación, y manda notificaciones push al móvil.
+//  · Martes a la hora elegida: próximos partidos de cada equipo.
 //  · Día de partido: X horas antes de la citación (hora del partido − 1 h 15).
 import crypto from 'node:crypto';
 import webpush from 'web-push';
 
-import { configured, api, q } from './lib.mjs';
+import fs from 'node:fs';
+import { configured, api, appTeams } from './lib.mjs';
 const TZ = 'Europe/Madrid';
 const APP_URL = process.env.APP_URL || 'https://locust033.github.io/apolo_stats/';
 const DRY = process.env.DRY === '1';
@@ -27,43 +28,51 @@ const parseHora = s => { const m = String(s || '').match(/(\d{1,2}):(\d{2})/); r
 const hhmm = t => `${String(Math.floor(((t % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((t % 60) + 60) % 60).padStart(2, '0')}`;
 const titleCase = s => String(s).toLowerCase().replace(/(^|[\s.'-])(\p{L})/gu, (a, b, c) => b + c.toUpperCase()).replace(/(?<=\s)(De|Del|La|El|Los|Las|Y)(?=\s)/g, w => w.toLowerCase());
 
+// Categoría del equipo a partir de la competición (como en la app)
+const catOf = cfg => { const c = String(cfg && cfg.comp || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); return !c ? '' : /juvenil/.test(c) ? 'Juvenil' : /cadet/.test(c) ? 'Cadete' : /infantil/.test(c) ? 'Infantil' : /alevin/.test(c) ? 'Alevín' : /benjamin/.test(c) ? 'Benjamín' : 'Amateur'; };
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+// Partidos de cada equipo según el calendario de la federación (data/ffcv/<equipo>.json, filas K y M)
+function teamMatches(cfg) {
+  let rows = []; try { rows = JSON.parse(fs.readFileSync(`data/ffcv/${cfg.team}.json`, 'utf8')).rows || []; } catch (e) { return []; }
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  const ours = n => norm(n) === norm(cfg.name) || norm(n).includes('apolo');
+  const played = new Set(rows.filter(r => r[0] === 'M' && (String(r[3]) === cfg.team || String(r[4]) === cfg.team)).map(r => +r[1]));
+  return rows.filter(r => r[0] === 'K' && !/descansa/i.test(`${r[4]} ${r[5]}`)).map(r => {
+    const home = ours(r[4]);
+    return { team: cfg.team, cat: catOf(cfg), n: +r[1], fecha: parseFecha(r[2]), hora: parseHora(r[3]), rival: titleCase(home ? r[5] : r[4]), home, lugar: r[6] || '', fin: played.has(+r[1]) };
+  }).sort((a, b) => a.n - b.n);
+}
+
 async function main() {
   if (!configured()) { console.log('Falta el secreto GOOGLE_SA: los avisos aún no están configurados.'); return; }
-  const meta = await api('?fields=sheets.properties(sheetId,title)');
-  const sheets = meta.sheets.map(s => s.properties);
-  if (!sheets.some(s => s.title === 'AVISOS')) { console.log('Sin pestaña AVISOS: activa los avisos desde la app.'); return; }
   const av = (await api(`/values/${encodeURIComponent("'AVISOS'!A1:D500")}`)).values || [];
   const cfg = {}; const subs = []; const sent = new Set();
   av.forEach((r, i) => { if (r[0] === 'sub' && r[1]) subs.push({ row: i + 1, sub: JSON.parse(r[1]) }); else if (r[0] === 'sent') sent.add(r[1]); else if (r[0]) cfg[r[0]] = r[1] ?? ''; });
   if (!subs.length || !cfg.vapid_public || !cfg.vapid_private) { console.log('Sin móviles suscritos.'); return; }
   webpush.setVapidDetails('mailto:avisos@apolo.app', cfg.vapid_public, cfg.vapid_private);
 
-  const jornadas = sheets.filter(s => /^\s*\d+\s*-/.test(s.title) && !/^\s*\d+\s*-\s*DESCANSO\s*$/i.test(s.title)).sort((a, b) => parseInt(a.title) - parseInt(b.title));
-  const ranges = jornadas.flatMap(s => [`${q(s.title)}!D8:D10`, `${q(s.title)}!K11`]);
-  const bg = await api(`/values:batchGet?${ranges.map(r => 'ranges=' + encodeURIComponent(r)).join('&')}`);
-  const J = jornadas.map((s, i) => {
-    const d = (bg.valueRanges[2 * i].values || []).map(r => r[0] || '');
-    const fin = ((bg.valueRanges[2 * i + 1].values || [])[0] || [])[0] || '';
-    return { id: s.sheetId, title: s.title, n: parseInt(s.title), rival: titleCase(s.title.replace(/^\s*\d+\s*-\s*/, '')), lugar: d[0] || '', fecha: parseFecha(d[1]), hora: parseHora(d[2]), fin };
-  });
+  const teams = await appTeams();
+  const many = teams.length > 1;
+  const label = m => many && m.cat ? `${m.cat} · ` : '';
   const now = madridParts();
-  const next = J.find(j => !j.fin);
   const out = [];
+  const fdate = f => { const d = new Date(f + 'T12:00:00Z'); return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
 
-  // Recordatorio de los martes
+  // Martes: próximos partidos de cada equipo (con la fecha y la hora de la federación)
   const tue = parseHora(cfg.martes);
-  if (tue != null && now.wd === 'Tue' && now.mins >= tue && now.mins < tue + 180 && next) {
+  if (tue != null && now.wd === 'Tue' && now.mins >= tue && now.mins < tue + 180) {
     const key = `tue:${now.date}`;
-    if (!sent.has(key)) out.push({ key, title: 'Martes de horarios', body: `Actualiza fecha, hora y lugar de la jornada ${next.n} contra ${next.rival}${next.hora != null ? ` (ahora: ${next.fecha ? next.fecha.split('-').reverse().slice(0, 2).join('/') : '¿fecha?'} a las ${hhmm(next.hora)})` : ''}.`, url: `${APP_URL}?j=${next.id}` });
+    const lines = teams.map(t => teamMatches(t).find(m => !m.fin)).filter(Boolean).map(m => `${label(m)}J${m.n} ${m.home ? 'vs' : 'en'} ${m.rival}: ${m.fecha ? fdate(m.fecha) : 'fecha por confirmar'}${m.hora != null ? ' a las ' + hhmm(m.hora) : ', hora por confirmar'}`);
+    if (lines.length && !sent.has(key)) out.push({ key, title: 'Próximos partidos', body: lines.join('\n') });
   }
-  // Día de partido
+  // Día de partido: X horas antes de la citación (hora del partido − 1 h 15)
   const antes = Math.round((parseFloat(String(cfg.antes || '2').replace(',', '.')) || 0) * 60);
-  if (cfg.partido !== '0') for (const j of J) {
+  if (cfg.partido !== '0') for (const t of teams) for (const j of teamMatches(t)) {
     if (j.fin || j.fecha !== now.date || j.hora == null) continue;
     const cit = j.hora - 75, at = cit - antes;
-    const key = `match:${j.id}:${j.fecha}:${hhmm(j.hora)}`;
+    const key = `match:${j.team}:${j.n}:${j.fecha}:${hhmm(j.hora)}`;
     if (now.mins >= at && now.mins < j.hora && !sent.has(key))
-      out.push({ key, title: `Día de partido · ${j.rival}`, body: `Citación a las ${hhmm(cit)}, partido a las ${hhmm(j.hora)}${j.lugar ? ` · ${titleCase(j.lugar)}` : ''}.`, url: `${APP_URL}?j=${j.id}` });
+      out.push({ key, title: `Día de partido · ${label(j)}${j.rival}`, body: `Citación a las ${hhmm(cit)}, partido a las ${hhmm(j.hora)}${j.lugar ? ` · ${titleCase(j.lugar)}` : ''}.`, url: `${APP_URL}?t=${j.team}&n=${j.n}` });
   }
   // Primer aviso tras activar en un móvil
   for (const s of subs) { const key = `hello:${crypto.createHash('sha1').update(s.sub.endpoint).digest('hex').slice(0, 12)}`; if (!sent.has(key)) out.push({ key, only: s, title: 'Avisos activados', body: 'Te avisaré los martes para los horarios y el día de partido antes de la citación.', url: APP_URL }); }

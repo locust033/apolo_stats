@@ -34,3 +34,12 @@ export async function setAvisosKey(key, value) {
   if (i >= 0) await writeRange(`'AVISOS'!B${i + 1}`, [[value]]);
   else await api(`/values/${enc("'AVISOS'!A1:B1")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: JSON.stringify({ values: [[key, value]] }) });
 }
+
+// Equipos de la app: pestaña EQUIPOS de la hoja «Stats Apolo app» (columna ffcv = configuración de la federación)
+export async function appTeams() {
+  const rows = await readRange("'EQUIPOS'!A1:H200").catch(() => []);
+  const head = rows[0] || []; const ix = k => head.indexOf(k);
+  const out = [];
+  for (const r of rows.slice(1)) { try { const cfg = JSON.parse(r[ix('ffcv')] || 'null'); if (cfg && cfg.team && cfg.c && cfg.g && !out.some(x => x.team === cfg.team)) out.push(cfg); } catch (e) {} }
+  return out;
+}
