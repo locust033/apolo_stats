@@ -170,39 +170,68 @@ function parseFfcvRows(rows) {
 // Equipo en la federación de cada Excel (el juvenil, fijo; los demás, el que se eligió al añadirlo)
 const ffcvCfg = () => S.settings.ffcv || null;
 const ourCod = () => (ffcvCfg() || {}).team || '';
-// Ajustes del equipo guardados en su propio Excel (pestaña oculta «APP»): equipo en la federación, capitanas, duración
-const APP_KEYS = ['ffcv', 'capMode', 'captains', 'half'];
-async function loadAppConfig() {
-  if (!S.settings.hasApp) { if (APP_KEYS.some(k => S.settings[k] != null && k !== 'half')) saveAppConfig(); return; }
-  try {
-    const rows = (await call('get_values', { range: `'APP'!A1:B50` }, { read: true })).values || [];
-    for (const [k, v] of rows) {
-      if (!APP_KEYS.includes(k) || v == null || v === '') continue;
-      if (k === 'ffcv' || k === 'captains') { try { S.settings[k] = JSON.parse(v); } catch (e) {} } else if (k === 'half') S.settings.half = +v || 45; else S.settings[k] = v;
-    }
-    persist();
-  } catch (e) {}
+// ===== HOJA DE LA APP («Stats Apolo app»): equipos, avisos y plantilla, fuera de los Excel de los equipos =====
+const APP_SHEET = '115JBmwTorpoUj9YwHPhcnxXSuiptudySyMDFVE_tE2w'; // «Stats Apolo app»
+const appSid = () => str(S.appSid === undefined ? APP_SHEET : S.appSid);
+const sheetIdOf = v => { const m = str(v).match(/\/d\/([a-zA-Z0-9_-]{20,})/); return m ? m[1] : (/^[a-zA-Z0-9_-]{20,}$/.test(str(v)) ? str(v) : ''); };
+const TEAM_COLS = ['id', 'excel', 'ffcv', 'titulo', 'capMode', 'captains', 'half', 'orden'];
+let TEAMROWS = null; // filas de EQUIPOS tal como están en la hoja
+async function loadTeamsFromApp() {
+  if (!appSid() || !ready()) return;
+  let rows;
+  try { rows = (await call('get_values', { range: `'EQUIPOS'!A1:H200`, sid: appSid() }, { read: true })).values || []; } catch (e) { UI.err.app = 'No se pudo leer la hoja de la app: ' + errText(e); return; }
+  UI.err.app = null;
+  const head = rows[0] && rows[0][0] === 'id' ? rows[0] : TEAM_COLS; const ix = k => head.indexOf(k);
+  TEAMROWS = rows.slice(rows[0] && rows[0][0] === 'id' ? 1 : 0).filter(r => r[ix('id')]).map(r => Object.fromEntries(TEAM_COLS.map(k => [k, r[ix(k)] ?? ''])));
+  const J = v => { try { return JSON.parse(v); } catch (e) { return null; } };
+  const apply = (st, r) => { st.sid = r.id; const f = J(r.ffcv); if (f) st.ffcv = f; if (r.titulo) st.sheetTitle = r.titulo; if (r.capMode) st.capMode = r.capMode; const c = J(r.captains); if (Array.isArray(c)) st.captains = c; if (+r.half) st.half = +r.half; };
+  for (const r of TEAMROWS) {
+    if (r.id === sid()) apply(S.settings, r);
+    else { S.profiles = S.profiles || {}; const p = (S.profiles[r.id] = S.profiles[r.id] || { settings: {} }); p.settings = p.settings || {}; apply(p.settings, r); }
+  }
+  // equipos que solo estaban en el móvil: se apuntan en la hoja
+  const known = new Set(TEAMROWS.map(r => r.id));
+  const local = [...(sid() ? [[sid(), S.settings]] : []), ...Object.entries(S.profiles || {}).map(([id, p]) => [id, p.settings || {}])];
+  for (const [id, st] of local) if (!known.has(id)) await saveTeamRow(id, st).catch(() => {});
+  persist();
 }
+const teamRowOf = (id, st) => [id, /^ffcv:/.test(id) ? '' : id, st.ffcv ? JSON.stringify(st.ffcv) : '', st.sheetTitle || '', st.capMode || '', JSON.stringify(st.captains || []), String(st.half || 45), String(((TEAMROWS || []).find(r => r.id === id) || {}).orden || (TEAMROWS || []).length + 1)];
+async function saveTeamRow(id, st) {
+  if (!appSid() || !ready()) return;
+  const rows = (await call('get_values', { range: `'EQUIPOS'!A1:A200`, sid: appSid() }, { read: true })).values || [];
+  if (!rows.length) await call('update_values', { range: `'EQUIPOS'!A1:H1`, values: [TEAM_COLS], sid: appSid() });
+  const i = rows.findIndex(r => r[0] === id); const r = i >= 0 ? i + 1 : Math.max(rows.length, 1) + 1;
+  await call('update_values', { range: `'EQUIPOS'!A${r}:H${r}`, values: [teamRowOf(id, st)], sid: appSid() });
+  TEAMROWS = null;
+}
+async function removeTeamRow(id) {
+  if (!appSid() || !ready()) return;
+  const meta = await call('get_spreadsheet', { sid: appSid() }, { read: true }); const sh = meta.sheets.map(x => x.properties).find(x => x.title === 'EQUIPOS'); if (!sh) return;
+  const rows = (await call('get_values', { range: `'EQUIPOS'!A1:A200`, sid: appSid() }, { read: true })).values || [];
+  const i = rows.findIndex(r => r[0] === id); if (i < 1) return;
+  await call('update_spreadsheet', { requests: [{ deleteDimension: { range: { sheetId: sh.sheetId, dimension: 'ROWS', startIndex: i, endIndex: i + 1 } } }], sid: appSid() });
+}
+// Ajustes del equipo (federación, capitanas, duración) → su fila de EQUIPOS
 let appCfgTimer = null;
-function saveAppConfig() {
-  clearTimeout(appCfgTimer);
-  appCfgTimer = setTimeout(async () => {
-    if (!ready() || !sid()) return;
-    try {
-      if (!S.settings.hasApp) { await call('update_spreadsheet', { requests: [{ addSheet: { properties: { title: 'APP', hidden: true, gridProperties: { rowCount: 50, columnCount: 2 } } } }] }); S.settings.hasApp = true; }
-      const rows = [['ajuste', 'valor'], ...APP_KEYS.filter(k => S.settings[k] != null).map(k => [k, typeof S.settings[k] === 'object' ? JSON.stringify(S.settings[k]) : String(S.settings[k])])];
-      await call('clear_values', { range: `'APP'!A1:B50` });
-      await writeVals(`'APP'!A1:B${rows.length}`, rows);
-    } catch (e) {}
-  }, 600);
+function saveAppConfig() { clearTimeout(appCfgTimer); appCfgTimer = setTimeout(() => { if (sid()) saveTeamRow(sid(), S.settings).catch(() => {}); }, 600); }
+async function loadAppConfig() {}
+function appSheetCard() {
+  return `<div class="card"><h3 class="h3">Hoja de la app</h3>
+    ${appSid() && !UI.editApp ? `<div class="locked">${IC.check2}<b>${esc(S.appTitle || 'Stats Apolo app')}</b></div>
+      <p class="muted small">Aquí se guardan tus equipos y sus ajustes, los avisos y la plantilla para Excels nuevos.</p>
+      <div class="acts"><a class="btn ghost" href="https://docs.google.com/spreadsheets/d/${esc(appSid())}/edit" target="_blank" rel="noopener">Abrir</a><button class="btn ghost" data-act="appEdit">Cambiar</button></div>`
+    : `<p class="muted small">Pega el enlace de tu hoja «Stats Apolo app». Ahí se guardan tus equipos, los avisos y la plantilla.</p>
+      ${field('Enlace', `<input id="appInput" value="" placeholder="https://docs.google.com/spreadsheets/d/…" autocapitalize="off" autocorrect="off">`)}
+      <div class="acts"><button class="btn primary" data-act="appConnect">${ready() ? 'Conectar' : 'Entrar con Google y conectar'}</button>${appSid() ? '<button class="btn ghost" data-act="appCancel">Cancelar</button>' : ''}</div>`}
+    ${UI.err.app ? `<p class="muted small">${esc(UI.err.app)}</p>` : ''}</div>`;
 }
 const isOurs = n => { const c = ffcvCfg(); return c && c.name ? rivalKey(n) === rivalKey(c.name) : /apolo/i.test(str(n)); };
 // Id del Excel principal (juvenil): ahí está la pestaña AVISOS que lee el proceso de GitHub
-const mainSid = () => (S.settings.hasAvisos ? sid() : (Object.entries(S.profiles || {}).find(([, p]) => p.settings && p.settings.hasAvisos) || [])[0]);
+const mainSid = () => appSid();
 const ffcvKey = () => FFCV_KEY + ':' + sid();
 function loadFfcvCache() { try { FFCV_SNAP = JSON.parse(localStorage.getItem(ffcvKey()) || 'null'); } catch (e) {} }
 async function loadFfcv() {
-  if (!S.settings.hasFfcvTab) {
+  {
     const c = ffcvCfg(); if (!c) { FFCV_SNAP = null; return; }
     try {
       const r = await fetch(`data/ffcv/${c.team}.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -210,13 +239,7 @@ async function loadFfcv() {
       const j = await r.json(); const snap = parseFfcvRows([['at', j.at], ...(j.rows || []).filter(x => x[0] !== 'at')]);
       if (snap) { FFCV_SNAP = snap; try { localStorage.setItem(ffcvKey(), JSON.stringify(snap)); } catch (e) {} }
     } catch (e) {}
-    return;
   }
-  try {
-    const p = await call('get_values', { range: `'FFCV'!A1:M2000` }, { read: true });
-    const snap = parseFfcvRows(p.values);
-    if (snap) { FFCV_SNAP = snap; try { localStorage.setItem(ffcvKey(), JSON.stringify(snap)); } catch (e) {} }
-  } catch (e) { /* sin pestaña FFCV: la sección Rival lo indica */ }
 }
 async function importFfcvIfPending() {
   let raw = null; try { raw = localStorage.getItem(FFCV_IMPORT_KEY); } catch (e) {}
@@ -236,19 +259,21 @@ async function importFfcvIfPending() {
 }
 
 async function initAuth() {
-  { const j0 = new URLSearchParams(location.search).get('j'); if (j0) try { sessionStorage.setItem('apolo-j', j0); } catch (e) {} }
+  { const u = new URLSearchParams(location.search); const j0 = u.get('j'); if (j0) try { sessionStorage.setItem('apolo-j', j0); } catch (e) {}
+    if (u.get('t')) try { sessionStorage.setItem('apolo-tn', JSON.stringify([u.get('t'), +u.get('n') || 0])); } catch (e) {} }
   loadAuth(); captureRedirect(); loadFfcvCache();
   if (pendingInteractive) { const st = pendingInteractive; pendingInteractive = null; return signIn(st, { silent: false }); }
   // token caducado (dura 1 h): se renueva solo, sin pantalla de Google
   if (!ready() && canSilent() && clientId()) return signIn('', { silent: true });
   mcpState = ready() ? 'ready' : 'none';
-  if (fedOnly()) { S.sheets = []; S.current = null; S.ui.home = true; render(); splashMsg('Datos de la federación…'); await loadFfcv(); render(); return; }
+  if (ready() && appSid()) { splashMsg('Leyendo tus equipos…'); await loadTeamsFromApp(); if (!sid()) { const f = (TEAMROWS || []).sort((a, b) => (+a.orden || 99) - (+b.orden || 99))[0]; if (f && S.profiles[f.id]) { const st = S.profiles[f.id].settings; delete S.profiles[f.id]; Object.assign(S.settings, st); S.settings.sid = f.id; persist(); } } }
+  if (fedOnly()) { S.sheets = []; S.current = null; S.ui.home = true; render(); splashMsg('Datos de la federación…'); await loadFfcv(); render(); deepLink(); return; }
   render();
   if (!ready()) return;
   fetchHint();
   UI.hold = true; // una sola pintada al terminar de cargar, para que no parpadee
   try {
-  if (!sid()) { S.ui.tab = 'settings'; UI.err.auth = 'Pega el enlace de tu Google Sheet en Ajustes.'; render(); return; }
+  if (!sid()) { S.ui.tab = 'settings'; S.ui.setTab = appSid() ? 'team' : 'app'; render(); return; }
   splashMsg('Leyendo el Excel…');
   await refreshSheets();
   await loadAppConfig();
@@ -256,10 +281,10 @@ async function initAuth() {
   await loadFfcv();
   splashMsg('Calculando estadísticas…');
   await loadStats(true);
-  await importFfcvIfPending();
   let jq = null; try { jq = sessionStorage.getItem('apolo-j'); sessionStorage.removeItem('apolo-j'); } catch (e) {}
   if (location.search) history.replaceState(null, '', location.pathname);
   if (jq && sheetById(jq)) { S.current = +jq; S.ui.tab = 'match'; S.ui.home = false; } else pickStartJornada();
+  if (deepLink()) return;
   const m = cur();
   // sin cambios pendientes en el móvil, se vuelve a leer del Excel para tener lo último
   if (S.settings.build) { await loadFfcv(); UI.hold = false; buildTeamExcel(); if (!UI.buildTimer) UI.buildTimer = setInterval(() => { if (S.settings.build && !UI.building) buildTeamExcel(); else if (!S.settings.build) { clearInterval(UI.buildTimer); UI.buildTimer = null; } }, 60000); return; }
@@ -1686,7 +1711,7 @@ function scoutView(forceCod = null, embedded = false, noRes = false) {
 function settingsView() {
   if (UI.addT) return `<section class="pad">${addTeamView()}</section>`;
   // sin Excel conectado, lo primero es conectarlo: se abre en «Equipo»
-  const st = !S.settings.sid ? 'team' : (S.ui.setTab || 'app');
+  const st = !appSid() ? 'app' : !S.settings.sid ? 'team' : (S.ui.setTab || 'app');
   const seg = `<div class="seg wide settabs">${[['app', 'App'], ['team', 'Equipo']].map(([v, l]) => `<button class="${st === v ? 'on' : ''}" data-act="setTab" data-v="${v}">${l}</button>`).join('')}</div>`;
   if (st === 'app') return `<section class="pad">${seg}
     <div class="card"><h3 class="h3">General</h3>
@@ -1696,8 +1721,9 @@ function settingsView() {
     ${CLIENT_ID_DEFAULT ? '' : field('ID de cliente de Google (OAuth)', inp('@settings.clientId', S.settings.clientId, 'placeholder="xxxx.apps.googleusercontent.com" autocapitalize="off" autocorrect="off"'))}
     <p class="muted small">${ready() ? `Conectada con tu cuenta de Google. La sesión dura hasta las ${new Date(AUTH.exp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} y luego se renueva sola.` : 'Sin sesión.'}</p>
     <div class="acts">${ready() ? '<button class="btn ghost" data-act="signout">Cerrar sesión</button>' : '<button class="btn primary" data-act="signin">Entrar con Google</button>'}</div></div>
-    ${S.settings.hasAvisos ? avisosCard() : '<div class="card"><h3 class="h3">Avisos</h3><p class="muted small">Los avisos al móvil van con el Excel principal (el que tiene la pestaña AVISOS). Este equipo no la tiene.</p></div>'}</section>`;
-  return `<section class="pad">${S.settings.sid ? seg : ''}<div class="card">
+    ${appSheetCard()}
+    ${appSid() ? avisosCard() : ''}</section>`;
+  return `<section class="pad">${S.settings.sid || appSid() ? seg : ''}<div class="card">
     ${S.settings.sid && !UI.editSid
       ? teamsBlock()
       : field('Google Sheet (pega el enlace)', `<input id="sidInput" value="" placeholder="https://docs.google.com/spreadsheets/d/…" autocapitalize="off" autocorrect="off"><div class="acts"><button class="btn primary" data-act="saveSid">${S.settings.sid ? 'Añadir este equipo' : 'Conectar este Excel'}</button>${S.settings.sid ? '<button class="btn ghost" data-act="cancelSid">Cancelar</button>' : ''}</div>`)}
@@ -1728,13 +1754,13 @@ const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: stan
 const b64uEnc = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 const b64uDec = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 async function avisosEnsureSheet() {
-  const meta = await call('get_spreadsheet', {}, { read: true });
+  const meta = await call('get_spreadsheet', { sid: appSid() }, { read: true });
   if (!(meta.sheets || []).some(x => x.properties.title === 'AVISOS'))
-    await call('update_spreadsheet', { requests: [{ addSheet: { properties: { title: 'AVISOS', hidden: true, gridProperties: { rowCount: 600, columnCount: 4 } } } }] });
+    await call('update_spreadsheet', { requests: [{ addSheet: { properties: { title: 'AVISOS', gridProperties: { rowCount: 600, columnCount: 4 } } } }], sid: appSid() });
 }
 async function avisosLoad() {
   try {
-    const p = await call('get_values', { range: `'AVISOS'!A1:D500` }, { read: true });
+    const p = await call('get_values', { range: `'AVISOS'!A1:D500`, sid: appSid() }, { read: true });
     AV.rows = (p.values || []).map(r => r.slice());
     for (const r of AV.rows) if (['martes', 'antes', 'partido', 'vapid_public'].includes(r[0])) AV.cfg[r[0]] = r[1] ?? '';
   } catch (e) { AV.rows = []; }
@@ -1746,11 +1772,11 @@ function avSet(key, val) { const r = AV.rows.find(x => x[0] === key); if (r) r[1
 async function avisosWrite() {
   await avisosEnsureSheet();
   const rows = AV.rows.filter(r => r && r[0]);
-  await call('clear_values', { range: `'AVISOS'!A1:D600` });
-  if (rows.length) await writeVals(`'AVISOS'!A1:D${rows.length}`, rows.map(r => [r[0] ?? '', r[1] ?? '', r[2] ?? '', r[3] ?? '']));
+  await call('clear_values', { range: `'AVISOS'!A1:D600`, sid: appSid() });
+  if (rows.length) await call('update_values', { range: `'AVISOS'!A1:D${rows.length}`, values: rows.map(r => [r[0] ?? '', r[1] ?? '', r[2] ?? '', r[3] ?? '']), sid: appSid() });
 }
 function avisosCard() {
-  if (ready() && sid() && !AV.loaded && !AV.loading) { AV.loading = true; avisosLoad(); }
+  if (ready() && appSid() && !AV.loaded && !AV.loading) { AV.loading = true; avisosLoad(); }
   const c = AV.cfg;
   const state = !pushSupported() ? '<p class="muted small">Este navegador no admite avisos. En el iPhone hacen falta iOS 16.4 o posterior y abrir la app desde el icono de la pantalla de inicio.</p>'
     : !isStandalone() ? '<p class="muted small">Para recibir avisos, abre la app desde su icono en la pantalla de inicio (no desde Safari).</p>'
@@ -1758,7 +1784,7 @@ function avisosCard() {
     : AV.subscribed ? '<p class="ok small"><b>Avisos activados en este móvil.</b></p>' : '';
   const tSel = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '17:00', '18:00', '19:00', '20:00'];
   return `<div class="card avisos"><h3 class="h3">Avisos</h3>
-    <label class="tgl"><input type="checkbox" data-av="martesOn" ${c.martes ? 'checked' : ''}><span>Recordatorio los martes para actualizar horarios</span></label>
+    <label class="tgl"><input type="checkbox" data-av="martesOn" ${c.martes ? 'checked' : ''}><span>Los martes, los próximos partidos de cada equipo</span></label>
     ${c.martes ? field('Hora del recordatorio', `<select data-av="martes">${tSel.map(t => `<option ${c.martes === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`) : ''}
     <label class="tgl"><input type="checkbox" data-av="partido" ${c.partido !== '0' ? 'checked' : ''}><span>Día de partido: aviso antes de la citación</span></label>
     ${c.partido !== '0' ? field('Cuánto antes de la citación', `<select data-av="antes">${['1', '1.5', '2', '3', '4'].map(h => `<option value="${h}" ${String(c.antes) === h ? 'selected' : ''}>${h.replace('.5', ' h 30')}${h.includes('.') ? '' : ' h'}</option>`).join('')}</select>`) : ''}
@@ -1767,7 +1793,7 @@ function avisosCard() {
       ? `<button class="btn primary" data-act="avEnable" ${AV.busy || !ready() ? 'disabled' : ''}>Activar avisos en este móvil</button>` : ''}
       ${AV.subscribed ? `<button class="btn" data-act="avTest">Probar</button><button class="btn ghost" data-act="avDisable">Desactivar en este móvil</button>` : ''}</div>
     ${AV.msg ? `<p class="muted small">${esc(AV.msg)}</p>` : ''}
-    <p class="muted small">Los avisos llegan aunque la app esté cerrada. La hora y la citación se leen del Excel, así que si cambias la hora del partido, el aviso se ajusta solo. Pueden llegar con unos minutos de margen.</p></div>`;
+    <p class="muted small">Los avisos llegan aunque la app esté cerrada. La fecha y la hora salen del calendario de la federación, así que si cambian, el aviso se ajusta solo. Pueden llegar con unos minutos de margen.</p></div>`;
 }
 async function avisosSaveCfg(msg) {
   AV.busy = true; render();
@@ -1784,11 +1810,12 @@ function ffcvAge() {
   return `datos FFCV ${h < 20 && d.getDate() === new Date().getDate() ? 'de hoy a las ' + t : 'del ' + d.toLocaleDateString('es-ES') + ' ' + t}`;
 }
 async function setAvisosKeyApp(key, val, sidOv = null, match = null) {
-  if (!sidOv || sidOv === sid()) await avisosEnsureSheet();
-  const rows = (await call('get_values', { range: `'AVISOS'!A1:B600`, sid: sidOv }, { read: true })).values || [];
+  if (!appSid()) throw { message: 'Conecta la hoja de la app en Ajustes.' };
+  await avisosEnsureSheet();
+  const rows = (await call('get_values', { range: `'AVISOS'!A1:B600`, sid: appSid() }, { read: true })).values || [];
   const i = rows.findIndex(r => r[0] === key && (!match || match(r[1])));
   const r = i >= 0 ? i + 1 : rows.length + 1;
-  await call('update_values', { range: `'AVISOS'!A${r}:B${r}`, values: [[key, val]], sid: sidOv });
+  await call('update_values', { range: `'AVISOS'!A${r}:B${r}`, values: [[key, val]], sid: appSid() });
 }
 
 function captainsCard() {
@@ -1894,17 +1921,15 @@ async function addTeamGo() {
   a.busy = true; a.err = false; a.msg = ''; render();
   const cfg = a.sel;
   try {
-    // 1) apuntar el equipo para que el proceso de GitHub prepare sus datos de la federación
-    const main = mainSid();
-    if (main) {
-      await setAvisosKeyApp('equipo', JSON.stringify(cfg), main, v => { try { return JSON.parse(v).team === cfg.team; } catch (e) { return false; } });
-      await setAvisosKeyApp('ffcv_sync:' + cfg.team, new Date().toISOString(), main);
-    }
+    // 1) la hoja de la app es donde se apuntan los equipos (para que la tarea de GitHub prepare sus datos)
+    if (!appSid()) throw { message: 'Conecta primero la hoja de la app en Ajustes › App.' };
+    await setAvisosKeyApp('ffcv_sync:' + cfg.team, new Date().toISOString());
     // 2) el Excel (o ninguno)
     let newId, title0;
     if (a.mode === 'none') {
       newId = 'ffcv:' + cfg.team; title0 = `${title(cfg.name)} · ${cfg.comp}`;
-      UI.addT = null; activateProfile(newId, { settings: { sid: newId, sheetTitle: title0, legacy: false, ffcv: cfg } }, false, 'Cargando el equipo…');
+      const st0 = { sid: newId, sheetTitle: title0, legacy: false, ffcv: cfg, half: a.half, capMode: a.capMode, captains: [] }; await saveTeamRow(newId, st0);
+      UI.addT = null; activateProfile(newId, { settings: st0 }, false, 'Cargando el equipo…');
       return;
     }
     if (a.mode === 'link') {
@@ -1919,7 +1944,8 @@ async function addTeamGo() {
     }
     const tpl = await templateRef();
     const done = () => { UI.addT = null; };
-    const go = () => { done(); activateProfile(newId, { settings: { sid: newId, sheetTitle: title0, legacy: false, ffcv: cfg, half: a.half, capMode: a.capMode, captains: [], build: a.mode === 'new' ? tpl : null } }, !!a.convert && a.convert === sid()); };
+    const st1 = { sid: newId, sheetTitle: title0, legacy: false, ffcv: cfg, half: a.half, capMode: a.capMode, captains: [] }; await saveTeamRow(newId, st1); if (a.convert) await removeTeamRow(a.convert).catch(() => {});
+    const go = () => { done(); activateProfile(newId, { settings: { ...st1, build: a.mode === 'new' ? tpl : null } }, !!a.convert && a.convert === sid()); };
     if (a.convert) go(); else guardSwitch(go);
     a.busy = false;
   } catch (e) { a.busy = false; a.err = true; a.msg = e.message || errText(e); render(); }
@@ -1927,10 +1953,9 @@ async function addTeamGo() {
 // Hoja modelo para los Excel nuevos: la pestaña oculta «PLANTILLA» del Excel principal (vacía).
 // Si no estuviera, la última jornada, que se vacía igualmente al copiarla.
 async function templateRef() {
-  const main = mainSid(); if (!main) return null;
+  const main = appSid(); if (!main) return null;
   try { const meta = await call('get_spreadsheet', { sid: main }, { read: true }); const p = meta.sheets.map(x => x.properties).find(x => x.title === 'PLANTILLA'); if (p) return { sid: main, sheetId: p.sheetId, title: p.title }; } catch (e) {}
-  const sheets = main === sid() ? S.sheets : ((S.profiles[main] || {}).sheets || []);
-  const last = sheets[sheets.length - 1]; return last ? { sid: main, sheetId: last.id, title: last.title } : null;
+  return null;
 }
 const shortRival = n => up(str(n).replace(/'[^']*'/g, '').replace(/^((?:[A-Z]{1,4}\.)+\s*)+/i, '').replace(/\s+/g, ' ').replace(/`/g, "'").trim()).slice(0, 26);
 // Crea las hojas de jornada del Excel nuevo cuando ya están los datos de la federación
@@ -2315,7 +2340,7 @@ const ACT = {
     UI.calBusy = true; render();
     try {
       if (!fedOnly()) await refreshSheets(); await loadFfcv(); if (!fedOnly()) await loadStats(true);
-      try { await setAvisosKeyApp(S.settings.hasAvisos ? 'ffcv_sync' : 'ffcv_sync:' + ourCod(), new Date().toISOString(), mainSid()); UI.ffcvAsked = true; } catch (e) {}
+      try { await setAvisosKeyApp('ffcv_sync:' + ourCod(), new Date().toISOString()); UI.ffcvAsked = true; } catch (e) {}
     } catch (e) { showToast('No se pudo actualizar: ' + errText(e)); }
     UI.calBusy = false; render();
   },
@@ -2374,13 +2399,25 @@ const ACT = {
   askEditSid() { openSheet({ type: 'confirm', title: 'Cambiar el Excel', text: 'Solo hace falta si vas a usar otro Google Sheet. El actual seguirá conectado hasta que pegues uno nuevo que funcione.', ok: 'Cambiar', act: 'doEditSid' }); },
   doEditSid() { closeSheet(); UI.editSid = true; UI.err.sid = null; render(); },
   cancelSid() { UI.editSid = false; UI.err.sid = null; render(); },
+  async appConnect() {
+    const v = sheetIdOf(($('#appInput') || {}).value); if (!v) { UI.err.app = 'Eso no parece un enlace de Google Sheets.'; return render(); }
+    if (!ready()) { S.appSid = v; persist(); return signIn(''); }
+    try {
+      const meta = await call('get_spreadsheet', { sid: v }, { read: true }); const titles = meta.sheets.map(x => x.properties.title);
+      if (!titles.includes('EQUIPOS')) await call('update_spreadsheet', { requests: [{ addSheet: { properties: { title: 'EQUIPOS', index: 0, gridProperties: { rowCount: 50, columnCount: 8, frozenRowCount: 1 } } } }], sid: v });
+      S.appSid = v; S.appTitle = (meta.properties || {}).title || 'Stats Apolo app'; UI.editApp = false; UI.err.app = null; AV.loaded = false; persist();
+      withSplash(initAuth(), 'Leyendo tus equipos…');
+    } catch (e) { UI.err.app = 'No he podido abrir esa hoja: ' + errText(e); render(); }
+  },
+  appEdit() { UI.editApp = true; render(); },
+  appCancel() { UI.editApp = false; render(); },
   async saveSid() {
     const v = str($('#sidInput').value); if (!v) return;
     const prev = S.settings.sid, prevId = sid(); S.settings.sid = v; const newId = sid();
     if (!newId || newId === v && !/^[a-zA-Z0-9_-]{20,}$/.test(v)) { S.settings.sid = prev; UI.err.sid = 'Eso no parece un enlace de Google Sheets.'; return render(); }
     if (!prev) { // primer Excel
       if (!ready()) { persist(); UI.editSid = false; return signIn(''); }
-      try { await call('get_spreadsheet', {}, { read: true }); UI.editSid = false; UI.err.sid = null; UI.err.auth = null; S.ui.tab = 'match'; S.ui.home = S.settings.startView !== 'next'; persist(); withSplash(initAuth(), 'Conectando el Excel…'); }
+      try { const p0 = await call('get_spreadsheet', {}, { read: true }); S.settings.sheetTitle = (p0.properties || {}).title || ''; saveTeamRow(sid(), S.settings).catch(() => {}); UI.editSid = false; UI.err.sid = null; UI.err.auth = null; S.ui.tab = 'match'; S.ui.home = S.settings.startView !== 'next'; persist(); withSplash(initAuth(), 'Conectando el Excel…'); }
       catch (e) { S.settings.sid = prev; UI.err.sid = 'No he podido abrir ese Excel: ' + errText(e); render(); }
       return;
     }
@@ -2390,6 +2427,7 @@ const ACT = {
     try { const p = await call('get_spreadsheet', {}, { read: true }); title0 = (p && p.properties && p.properties.title) || ''; }
     catch (e) { S.settings.sid = prev; UI.err.sid = 'No he podido abrir ese Excel: ' + errText(e); return render(); }
     S.settings.sid = prev; UI.editSid = false; UI.err.sid = null;
+    saveTeamRow(newId, { sheetTitle: title0 }).catch(() => {});
     guardSwitch(() => activateProfile(newId, { settings: { sid: newId, sheetTitle: title0, legacy: false } }));
   },
   teamPicker() { openSheet({ type: 'teampick' }); },
@@ -2416,16 +2454,8 @@ const ACT = {
     const id = UI.removeId; UI.removeId = null; closeSheet(); if (!id) return;
     const active = id === sid();
     const p = active ? { settings: S.settings } : (S.profiles || {})[id];
-    const cfg = p && p.settings && p.settings.ffcv; const wasMain = p && p.settings && p.settings.hasAvisos;
-    // que la federación deje de preparar sus datos (fila «equipo» del Excel principal)
-    const main = mainSid();
-    if (cfg && cfg.team && !wasMain && main && main !== id && ready()) {
-      try {
-        const rows = (await call('get_values', { range: `'AVISOS'!A1:B600`, sid: main }, { read: true })).values || [];
-        const i = rows.findIndex(r => r[0] === 'equipo' && (() => { try { return JSON.parse(r[1]).team === cfg.team; } catch (e) { return false; } })());
-        if (i >= 0) await call('update_values', { range: `'AVISOS'!A${i + 1}:B${i + 1}`, values: [['', '']], sid: main });
-      } catch (e) {}
-    }
+    // se quita de la hoja de la app (y la tarea de GitHub deja de preparar sus datos)
+    try { await removeTeamRow(id); } catch (e) {}
     try { localStorage.removeItem(FFCV_KEY + ':' + id); } catch (e) {}
     if (!active) { delete S.profiles[id]; persist(); render(); showToast('Equipo quitado de la app.'); return; }
     const other = teamsList().find(t => !t.active);
@@ -2518,7 +2548,7 @@ const ACT = {
   async ffcvSync() {
     if (!ready()) return signIn('');
     UI.ffcvAsked = true; render();
-    try { await setAvisosKeyApp(S.settings.hasAvisos ? 'ffcv_sync' : 'ffcv_sync:' + ourCod(), new Date().toISOString(), mainSid());  }
+    try { await setAvisosKeyApp('ffcv_sync:' + ourCod(), new Date().toISOString());  }
     catch (e) { UI.ffcvAsked = false; showToast('No se pudo pedir: ' + errText(e)); }
   },
   rpTag(el) { const m = cur(); const p = m.rival.players[+el.dataset.i]; p.tag = p.tag ? '' : 'Goleadora'; p.fed = false; touch(m); },
@@ -2725,6 +2755,22 @@ function splashTheme(on) {
   try { const y = window.scrollY; window.scrollTo(0, y + 1); requestAnimationFrame(() => window.scrollTo(0, y)); } catch (e) {}
 }
 if (document.getElementById('splash')) splashTheme(true); // arranque en frío
+// Abrir lo que dice un aviso: el equipo (cambiando si hace falta) y su jornada
+function deepLink() {
+  let tn = null; try { tn = JSON.parse(sessionStorage.getItem('apolo-tn') || 'null'); } catch (e) {}
+  if (!tn) return false;
+  const [t, n] = tn;
+  if (t && t !== ourCod()) {
+    const id = Object.entries(S.profiles || {}).find(([, p]) => p.settings && p.settings.ffcv && p.settings.ffcv.team === t);
+    if (id) { activateProfile(id[0]); return true; } // se vuelve a llamar al terminar de cargar ese equipo
+  }
+  try { sessionStorage.removeItem('apolo-tn'); } catch (e) {}
+  if (location.search) history.replaceState(null, '', location.pathname);
+  const sh = n && S.sheets.find(x => sheetShort(x.title).n === n);
+  S.ui.tab = 'match';
+  if (sh) { S.current = sh.id; S.ui.home = false; } else S.ui.home = true;
+  persist(); render(); return false;
+}
 function splashShow(msg = 'Cargando…') {
   let sp = $('#splash');
   if (sp && sp.classList.contains('out')) { sp.id = ''; sp = null; } // la anterior aún se está yendo: se deja ir y se pone una nueva
