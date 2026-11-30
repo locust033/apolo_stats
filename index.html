@@ -2228,10 +2228,13 @@ function lineup(side) {
   const rest = tit.filter(p => p !== gk).map(p => ({ p, d: DEPTH[p[5]] || 3 })).sort((a, b) => a.d - b.d || LAT(a.p[5]) - LAT(b.p[5]) || (+a.p[0] - +b.p[0]));
   let counts = str(side.esq).split(/[-.]/).map(Number).filter(n => n > 0); if (counts[0] === 1) counts = counts.slice(1);
   let lines = [];
+  // acta sin posiciones ni sistema: se colocan en un sistema estándar por dorsal (y se avisa debajo del campo)
+  const noPos = rest.length && rest.every(x => !x.p[5]);
+  if (noPos && !(counts.length && counts.reduce((a, b) => a + b, 0) === rest.length)) counts = ({ 10: [4, 4, 2], 9: [4, 3, 1], 8: [3, 3, 1], 7: [3, 2, 1], 6: [2, 2, 1], 5: [2, 2] }[rest.length] || [rest.length]);
   if (counts.length && counts.reduce((a, b) => a + b, 0) === rest.length) { let i = 0; for (const c of counts) { lines.push(rest.slice(i, i + c)); i += c; } }
   else { const g = {}; for (const x of rest) (g[x.d <= 1 ? 1 : x.d >= 5 ? 3 : 2] = g[x.d <= 1 ? 1 : x.d >= 5 ? 3 : 2] || []).push(x); lines = Object.keys(g).sort().map(k => g[k]); }
   lines = lines.map(l => l.sort((a, b) => LAT(a.p[5]) - LAT(b.p[5]) || a.d - b.d || (+a.p[0] - +b.p[0])).map(x => x.p));
-  return { gk, lines };
+  return { gk: gk || null, lines, noPos };
 }
 function hPitch(a) {
   const [kh, ka] = kitsFor(a.l.cod, a.v.cod);
@@ -2250,7 +2253,8 @@ function hPitch(a) {
       <rect x="1" y="1" width="103" height="66"/><line x1="52.5" y1="1" x2="52.5" y2="67"/><circle cx="52.5" cy="34" r="8.5"/><circle cx="52.5" cy="34" r=".55" fill="#fff"/>
       <rect x="1" y="14" width="16" height="40"/><rect x="1" y="25" width="5.5" height="18"/><rect x="88" y="14" width="16" height="40"/><rect x="98.5" y="25" width="5.5" height="18"/>
       <path d="M17 27a8 8 0 0 1 0 14M88 27a8 8 0 0 0 0 14"/></g></svg>
-      ${toks('l', kh, false)}${toks('v', ka, true)}</div>`;
+      ${toks('l', kh, false)}${toks('v', ka, true)}</div>
+    ${['l', 'v'].filter(s => lineup(a[s]).noPos).map(s => `<p class="muted small center">El acta no indica las posiciones de ${esc(title(a[s].name))}: van colocadas por dorsal.</p>`).join('')}`;
 }
 const POS_GROUP = p => p === 'P' ? 0 : (DEPTH[p] || 3) <= 1 ? 1 : (DEPTH[p] || 3) >= 5 ? 3 : 2;
 function actaView(c) {
