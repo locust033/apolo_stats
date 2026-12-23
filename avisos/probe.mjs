@@ -1,19 +1,6 @@
-// Diagnóstico temporal: buscar la dirección del campo
 import { get, HEADERS } from './ffcvhttp.mjs';
-const H = { ...HEADERS, Accept: 'text/html,*/*' };
-const page = await (await fetch('https://ffcv.es/competiciones/?view=partido&cod_partido=26527347', { headers: H })).text();
-console.log('PAGE', page.length);
-const srcs = [...page.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
-console.log('SCRIPTS', srcs.join(' '));
-const apis = new Set();
-for (const s of srcs) {
-  const u = s.startsWith('http') ? s : new URL(s, 'https://ffcv.es/competiciones/').href;
-  if (!/ffcv\.es/.test(u)) continue;
-  try { const t = await (await fetch(u, { headers: H })).text(); for (const m of t.matchAll(/[\w\/.-]*api\/[\w\/.-]+\.php[^'"`\s]*/g)) apis.add(m[0]); for (const m of t.matchAll(/.{0,120}(maps|direcci|latitud|lat\b|coord).{0,120}/gi)) console.log('HINT', u.split('/').pop(), m[0].replace(/\s+/g, ' ')); } catch (e) { console.log('ERR', u, e.message); }
-}
-for (const m of page.matchAll(/[\w\/.-]*api\/[\w\/.-]+\.php[^'"`\s]*/g)) apis.add(m[0]);
-for (const m of page.matchAll(/.{0,120}(maps|direcci|latitud|coord).{0,120}/gi)) console.log('HINTP', m[0].replace(/\s+/g, ' '));
-console.log('APIS', [...apis].join('\n'));
-for (const p of ['api/campos/ver_campo.php?codigo_campo=4985', 'api/campos/campo.php?codigo_campo=4985', 'api/partidos/campo_partido.php?cod_partido=26527347', 'api/campos/ficha_campo.php?cod_campo=4985', 'api/campos/ver_campo.php?cod_campo=4985']) {
-  try { const r = await get(p, 1); console.log('TRY', p, JSON.stringify(r).slice(0, 800)); } catch (e) { console.log('TRY', p, e.message); }
-}
+for (const c of ['4985', '4996']) { try { console.log('CAMPO', c, JSON.stringify(await get(`api/instalaciones/datos_campo.php?codcampo=${c}`, 1)).slice(0, 1500)); } catch (e) { console.log('CAMPO', c, e.message); } }
+const js = await (await fetch('https://ffcv.es/competiciones/assets/js/custom.js?v=20261111f', { headers: HEADERS })).text();
+const i = js.indexOf('datos_campo'); console.log('JS', js.slice(Math.max(0, i - 600), i + 2500).replace(/\s+/g, ' '));
+const k = js.indexOf('google.com/maps'); console.log('MAPS', k, js.slice(Math.max(0, k - 800), k + 400).replace(/\s+/g, ' '));
+const e = js.indexOf('estado'); for (const m of js.matchAll(/.{0,200}(SUSPENDIDO|APLAZADO|suspendido).{0,200}/g)) console.log('EST', m[0].replace(/\s+/g, ' '));
