@@ -2458,7 +2458,7 @@ async function fedRefresh() {
     fedNotify(fresh ? 'Actualizado con la federación. ' + fedDiff(before, snap) : 'La federación no ha respondido bien esta vez: los datos siguen siendo los de antes. Prueba de nuevo en un rato.');
   } catch (e) { UI.fed = null; render(); fedNotify('No se pudo actualizar: ' + (e && e.message ? e.message : errText(e))); }
 }
-const fedBusyBar = () => UI.fed ? `<div class="fedbusy">${ballSpin()}<span>${esc(UI.fed.msg)}</span></div>` : '';
+const fedBusyBar = () => ''; // mientras actualiza solo gira el balón en el botón ↻
 // Clave de GitHub (Ajustes › App)
 function ghCard() {
   const has = !!ghTok();
