@@ -161,6 +161,13 @@ i.cap.inl { position: static; border-color: transparent; vertical-align: 1px; }
 .btn.rgoal { border-color: color-mix(in srgb, var(--red) 50%, var(--line)); color: var(--red); }
 .cardic { width: 11px; height: 15px; border-radius: 2px; display: inline-block; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
 .cardic.y { background: var(--yellow); } .cardic.r { background: var(--red); }
+/* doble amarilla: dos amarillas abiertas en abanico y la roja encima */
+.cardyy { position: relative; display: inline-block; width: 21px; height: 17px; flex: none; vertical-align: middle; }
+.cardyy .cardic { position: absolute; top: 1px; box-shadow: 0 0 0 1px rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.18); }
+.cardyy .cardic:nth-child(1) { left: 0; transform: rotate(-14deg); }
+.cardyy .cardic:nth-child(2) { left: 4px; transform: rotate(-4deg); }
+.cardyy .cardic:nth-child(3) { left: 9px; transform: rotate(9deg); }
+.hev.c.yy { background: #d4352c; box-shadow: -3px -2px 0 #f2c230, 0 1px 2px rgba(0,0,0,.4); }
 .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .log button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); text-align: left; min-height: 48px; }
 .log .lm { font-family: var(--display); font-weight: 800; font-size: 18px; width: 44px; font-variant-numeric: tabular-nums; }
@@ -751,3 +758,21 @@ button.matchup.tappick:active { opacity: .6; }
 .refbtn { flex: none; width: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font-size: 20px; font-weight: 800; color: var(--ink); display: grid; place-items: center; }
 .refbtn .ballspin { width: 18px; height: 18px; }
 .refbtn:disabled { opacity: .7; }
+/* actualización con la federación en marcha */
+.fedbusy { display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--card)); font-size: 13.5px; font-weight: 600; }
+.fedbusy .ballspin { width: 18px; height: 18px; flex: none; }
+/* partidos suspendidos y por jugar */
+.rsc.susp { font-family: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: #fff; background: var(--red); }
+.rmeta .estado { color: var(--red); font-weight: 800; }
+.ares { position: relative; }
+.ares.susp { background: color-mix(in srgb, var(--red) 14%, var(--card)); }
+.ares .estado { position: absolute; left: 50%; bottom: -11px; transform: translateX(-50%); font-family: inherit; font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #fff; background: var(--red); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+.ares.pre { font-size: 22px; font-weight: 800; }
+.ares.pre .estado { position: static; transform: none; font-size: 12px; padding: 3px 8px; }
+.card.campo b { display: block; font-size: 15px; }
+.card.campo p { margin: 2px 0 10px; }
+.btn.maps { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+.btn.maps .ic { width: 18px; height: 18px; }
+.slist li.done { opacity: .65; }
+.slist + p, .slist + .small { margin-top: 10px; }
+.score .t.us { opacity: 1; }

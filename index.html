@@ -181,6 +181,13 @@ i.cap.inl { position: static; border-color: transparent; vertical-align: 1px; }
 .btn.rgoal { border-color: color-mix(in srgb, var(--red) 50%, var(--line)); color: var(--red); }
 .cardic { width: 11px; height: 15px; border-radius: 2px; display: inline-block; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
 .cardic.y { background: var(--yellow); } .cardic.r { background: var(--red); }
+/* doble amarilla: dos amarillas abiertas en abanico y la roja encima */
+.cardyy { position: relative; display: inline-block; width: 21px; height: 17px; flex: none; vertical-align: middle; }
+.cardyy .cardic { position: absolute; top: 1px; box-shadow: 0 0 0 1px rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.18); }
+.cardyy .cardic:nth-child(1) { left: 0; transform: rotate(-14deg); }
+.cardyy .cardic:nth-child(2) { left: 4px; transform: rotate(-4deg); }
+.cardyy .cardic:nth-child(3) { left: 9px; transform: rotate(9deg); }
+.hev.c.yy { background: #d4352c; box-shadow: -3px -2px 0 #f2c230, 0 1px 2px rgba(0,0,0,.4); }
 .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .log button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); text-align: left; min-height: 48px; }
 .log .lm { font-family: var(--display); font-weight: 800; font-size: 18px; width: 44px; font-variant-numeric: tabular-nums; }
@@ -771,6 +778,24 @@ button.matchup.tappick:active { opacity: .6; }
 .refbtn { flex: none; width: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font-size: 20px; font-weight: 800; color: var(--ink); display: grid; place-items: center; }
 .refbtn .ballspin { width: 18px; height: 18px; }
 .refbtn:disabled { opacity: .7; }
+/* actualización con la federación en marcha */
+.fedbusy { display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--card)); font-size: 13.5px; font-weight: 600; }
+.fedbusy .ballspin { width: 18px; height: 18px; flex: none; }
+/* partidos suspendidos y por jugar */
+.rsc.susp { font-family: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: #fff; background: var(--red); }
+.rmeta .estado { color: var(--red); font-weight: 800; }
+.ares { position: relative; }
+.ares.susp { background: color-mix(in srgb, var(--red) 14%, var(--card)); }
+.ares .estado { position: absolute; left: 50%; bottom: -11px; transform: translateX(-50%); font-family: inherit; font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #fff; background: var(--red); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+.ares.pre { font-size: 22px; font-weight: 800; }
+.ares.pre .estado { position: static; transform: none; font-size: 12px; padding: 3px 8px; }
+.card.campo b { display: block; font-size: 15px; }
+.card.campo p { margin: 2px 0 10px; }
+.btn.maps { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+.btn.maps .ic { width: 18px; height: 18px; }
+.slist li.done { opacity: .65; }
+.slist + p, .slist + .small { margin-top: 10px; }
+.score .t.us { opacity: 1; }
 
 </style>
 </head>
@@ -1454,8 +1479,9 @@ function valRow(L, get) {
 async function writeVals(range, values) { return call('update_values', { range, values }); }
 
 // ---- Datos de la federación, guardados en la pestaña oculta "FFCV" del Excel ----
+const campoKey = n => noacc(up(str(n))).replace(/[^A-Z0-9]+/g, ' ').trim();
 function parseFfcvRows(rows) {
-  const s = { at: '', clas: [], matches: [], sanc: [], teams: [], cal: [], fix: [], kits: {} };
+  const s = { at: '', clas: [], matches: [], sanc: [], teams: [], cal: [], fix: [], kits: {}, campos: {} };
   // la jornada a veces llega con formato de fecha (celda con formato antiguo): 1900-01-04 = 5
   const toJ = v => { const m = str(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 864e5) : +v; };
   for (const r of rows || []) {
@@ -1464,9 +1490,10 @@ function parseFfcvRows(rows) {
     else if (k === 'C') s.clas.push([+v[0], str(v[1]), str(v[2]), +v[3], +v[4], +v[5], +v[6], +v[7], +v[8], +v[9], str(v[10]), str(v[11])]);
     else if (k === 'M') s.matches.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6]), str(v[7])]);
     else if (k === 'Q') s.kits[str(v[0])] = [[str(v[1]), str(v[2])], [str(v[3]), str(v[4])]];
-    else if (k === 'F') s.fix.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6]), str(v[7])]);
-    else if (k === 'K') s.cal.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6])]);
-    else if (k === 'S') s.sanc.push([str(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), +v[6] || 0]);
+    else if (k === 'F') s.fix.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6]), str(v[7]), str(v[8]), str(v[9]), str(v[10])]);
+    else if (k === 'G') s.campos[campoKey(v[0])] = { dir: str(v[1]), loc: str(v[2]), cp: str(v[3]), lat: str(v[4]), lng: str(v[5]) };
+    else if (k === 'K') s.cal.push([toJ(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), str(v[6]), str(v[7])]);
+    else if (k === 'S') s.sanc.push([str(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), +v[6] || 0, str(v[7])]);
     else if (k === 'T') s.teams.push({ cod: str(v[0]), name: str(v[1]), es: str(v[2]).split(',').filter(Boolean), pl: [], staff: [] });
     else if (k === 'E') { const t = s.teams.find(x => x.cod === str(v[0])); if (t) t.staff.push(str(v[1])); }
     else if (k === 'P') { const t = s.teams.find(x => x.cod === str(v[0])); if (t) t.pl.push([str(v[1]), str(v[2]), str(v[3]), ...v.slice(4, 12).map(x => +x || 0)]); }
@@ -1542,8 +1569,7 @@ async function loadFfcv() {
     try {
       const r = await fetch(`data/ffcv/${c.team}.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) return;
-      const j = await r.json(); const snap = parseFfcvRows([['at', j.at], ...(j.rows || []).filter(x => x[0] !== 'at')]);
-      if (snap) { FFCV_SNAP = snap; try { localStorage.setItem(ffcvKey(), JSON.stringify(snap)); } catch (e) {} }
+      const j = await r.json(); if (!FFCV_SNAP || !j.at || !FFCV_SNAP.at || Date.parse(j.at) >= Date.parse(FFCV_SNAP.at) || ffcvCfg().team !== (j.cfg || {}).team) applyFfcvJson(j);
     } catch (e) {}
   }
 }
@@ -2079,7 +2105,7 @@ const IC = {
   ball: '<svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.2l4 2.9-1.5 4.7h-5L8 10.1z" fill="currentColor"/><path d="M12 7.2V2.8M16 10.1l4.2-1.4M14.5 14.8l2.6 3.6M9.5 14.8l-2.6 3.6M8 10.1L3.8 8.7" stroke="currentColor" stroke-width="1.5"/></svg>',
   sub: '<svg viewBox="0 0 24 24" class="ic"><path d="M7 4v13M7 17l-3-3M7 17l3-3" stroke="var(--good)" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M17 20V7M17 7l-3 3M17 7l3 3" stroke="var(--red)" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
   move: '<svg viewBox="0 0 24 24" class="ic"><path d="M4 12h16M16 8l4 4-4 4M8 8l-4 4 4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
-  card: c => `<span class="cardic ${c === 'Y' ? 'y' : 'r'}"></span>`,
+  card: c => c === 'YY' ? '<span class="cardyy" title="Doble amarilla"><span class="cardic y"></span><span class="cardic y"></span><span class="cardic r"></span></span>' : `<span class="cardic ${c === 'Y' ? 'y' : 'r'}"></span>`,
   match: '<svg viewBox="0 0 24 24" class="ic"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v16M3 9h3v6H3M21 9h-3v6h3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
   stats: '<svg viewBox="0 0 24 24" class="ic"><path d="M5 20V11M12 20V5M19 20v-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   gear: '<svg viewBox="0 0 24 24" class="ic"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
@@ -2088,6 +2114,7 @@ const IC = {
   table: '<svg viewBox="0 0 24 24" class="ic"><path d="M7 4h10v3.5a5 5 0 0 1-10 0z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 5.5H4.5v1.2A3 3 0 0 0 7.3 9.6M17 5.5h2.5v1.2a3 3 0 0 1-2.8 2.9M12 12.5v3.5M8.5 20h7M9.5 20l.6-4h3.8l.6 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   cal: '<svg viewBox="0 0 24 24" class="ic"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="7" y="13" width="3" height="3" rx=".6" fill="currentColor"/></svg>',
   home: '<svg viewBox="0 0 24 24" class="ic"><path d="M3.5 11.2L12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.8V20h4.5v-5.5h3V20H18V9.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" class="ic"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor"/></svg>',
   plane: '<svg viewBox="0 0 24 24" class="ic"><path d="M21.5 4.1c-.7-.7-1.9-.6-2.6.1l-3.6 3.6L6.6 5.3 4.7 7.2l7 3.9-3.4 3.4-2.9-.4-1.5 1.5 3.4 1.6 1.6 3.4 1.5-1.5-.4-2.9 3.4-3.4 3.9 7 1.9-1.9-2.5-8.7 3.6-3.6c.7-.7.8-1.9.1-2.6z" fill="currentColor"/></svg>',
   star: '<svg viewBox="0 0 24 24" class="ic"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></svg>',
 };
@@ -2177,7 +2204,7 @@ function calView() {
   return `<section class="pad"><div class="card calcard">
     <div class="calhead"><button class="btn icon" data-act="calMove" data-v="-1" ${curM <= minM ? 'disabled' : ''} aria-label="Mes anterior">‹</button><button class="calmonth" data-act="calPickMonth" aria-label="Elegir mes"><span>${MESES[mo - 1]}</span> <span class="muted">${y}</span><svg viewBox="0 0 24 24" class="ic chev"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="btn icon" data-act="calMove" data-v="1" ${curM >= maxM ? 'disabled' : ''} aria-label="Mes siguiente">›</button></div>
     <div class="cweek">${wd}</div><div class="cgrid">${cells.join('')}</div>
-    <div class="calfoot"><p class="calkey muted small"><i class="ha h">${IC.home}</i>En casa <i class="ha a">${IC.plane}</i>Fuera</p><button class="calref" data-act="calRefresh" ${UI.calBusy ? 'disabled' : ''}>${UI.calBusy ? ballSpin() + ' Actualizando' : '↻ Actualizar'}</button></div>
+    ${fedBusyBar()}<div class="calfoot"><p class="calkey muted small"><i class="ha h">${IC.home}</i>En casa <i class="ha a">${IC.plane}</i>Fuera</p><button class="calref" data-act="calRefresh" ${UI.fed ? 'disabled' : ''}>${UI.fed ? ballSpin() + ' Actualizando' : '↻ Actualizar'}</button></div>
     <p class="calage">Federación: ${ffcvAge()}</p></div>
     <div class="card"><div class="eyebrow">Partidos de ${MESES[mo - 1]}</div>${list || '<p class="muted small">Este mes no hay jornadas.</p>'}</div></section>`;
 }
@@ -2215,10 +2242,20 @@ function standings(mode = 'all', upTo = lastPlayedJ()) {
 const formPill = f => `<i class="rpill ${f.r}" title="J${f.j}">${{ w: 'V', d: 'E', l: 'D' }[f.r]}</i>`;
 // ===== FICHA DE PARTIDO (acta de la federación) =====
 const ACTAS = {};
+function fixActa(a) {
+  for (const s of ['l', 'v']) { const T = a[s]; if (!T) continue; const yc = {};
+    T.cards = (T.cards || []).map(k => k[2] === 'Y' && (yc[k[3] || k[1]] = (yc[k[3] || k[1]] || 0) + 1) > 1 ? [k[0], k[1], 'YY', k[3]] : k); }
+  return a;
+}
 async function loadActa(c) {
   if (ACTAS[c] && ACTAS[c] !== 'err') return;
   ACTAS[c] = 'loading';
-  try { const r = await fetch(`data/ffcv/actas/${c}.json?t=${Math.floor(Date.now() / 6e5)}`); ACTAS[c] = r.ok ? await r.json() : 'err'; } catch (e) { ACTAS[c] = 'err'; }
+  try {
+    let r = null; const tok = ghTok();
+    if (tok && UI.fedFresh && Date.now() - UI.fedFresh < 15 * 6e4) r = await fetch(`${GH_API}/contents/data/ffcv/actas/${c}.json?ref=main`, { headers: { ...ghHead(tok), Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' }).catch(() => null);
+    if (!r || !r.ok) r = await fetch(`data/ffcv/actas/${c}.json?t=${Math.floor(Date.now() / 6e5)}`);
+    ACTAS[c] = r.ok ? fixActa(await r.json()) : 'err';
+  } catch (e) { ACTAS[c] = 'err'; }
   render();
 }
 // colores: equipación 1 de cada uno; si se parecen, la visitante usa la 2
@@ -2263,7 +2300,7 @@ function lineup(side) {
 }
 function hPitch(a) {
   const [kh, ka] = kitsFor(a.l.cod, a.v.cod);
-  const ev = s => { const o = {}; for (const g of a[s].goals) if (g[2] !== '102') (o[g[3]] = o[g[3]] || { g: 0, c: '' }).g++; for (const c of a[s].cards) (o[c[3]] = o[c[3]] || { g: 0, c: '' }).c = c[2] === 'Y' && !(o[c[3]] || {}).c ? 'y' : 'r'; return o; };
+  const ev = s => { const o = {}; for (const g of a[s].goals) if (g[2] !== '102') (o[g[3]] = o[g[3]] || { g: 0, c: '' }).g++; for (const c of a[s].cards) { const e = (o[c[3]] = o[c[3]] || { g: 0, c: '' }); e.c = c[2] === 'Y' ? (e.c || 'y') : c[2] === 'YY' ? 'yy' : 'r'; } return o; };
   const toks = (s, kit, mirror) => {
     const { gk, lines } = lineup(a[s]); const E = ev(s); const k = lines.length; let html = '';
     const put = (p, x, y) => { const e = E[p[6]] || {}; const X = mirror ? 100 - x : x;
@@ -2286,6 +2323,8 @@ function actaView(c) {
   const a = ACTAS[c];
   const back = '<button class="link back" data-act="actaBack">‹ Resultados</button>';
   if (!a || a === 'loading') { if (!a) loadActa(c); return `<section class="pad">${back}<div class="card"><p class="muted">${ballSpin()} Cargando el acta…</p></div></section>`; }
+  const g = gameOf(c);
+  if (g && !g.sc && !(a && typeof a === 'object' && a.susp)) return preView(g, typeof a === 'object' ? a : null, back);
   if (a === 'err') return `<section class="pad">${back}<div class="card"><p class="muted">El acta de este partido todavía no está descargada. Llega con la próxima actualización de la federación.</p></div></section>`;
   const us = ourCod(); const d = dmy(str(a.fecha).replace(/-/g, '/'));
   const nm = n => esc(nameFmt(n));
@@ -2293,15 +2332,15 @@ function actaView(c) {
   const evs = [];
   for (const s of ['l', 'v']) {
     for (const g of a[s].goals) evs.push({ s, m: g[0], html: `<i class="evi">${IC.ball}</i><b>${nm(g[1])}</b>${g[2] === '101' ? ' <small>(pen.)</small>' : g[2] === '102' ? ' <small>(p.p.)</small>' : ''}` });
-    for (const k of a[s].cards) evs.push({ s, m: k[0], html: `<i class="evi">${k[2] === 'Y' ? IC.card('Y') : k[2] === 'YY' ? IC.card('Y') + IC.card('R') : IC.card('R')}</i><b>${nm(k[1])}</b>${k[2] === 'YY' ? ' <small>(2ª amarilla)</small>' : k[2] === 'R' ? ' <small>(roja)</small>' : ''}` });
+    for (const k of a[s].cards) evs.push({ s, m: k[0], html: `<i class="evi">${IC.card(k[2])}</i><b>${nm(k[1])}</b>${k[2] === 'YY' ? ' <small>(doble amarilla, expulsada)</small>' : k[2] === 'R' ? ' <small>(roja)</small>' : ''}` });
     for (const x of a[s].subs || []) { const v = Object.entries(x); const min = +(v.find(([k]) => /minuto/.test(k)) || [])[1] || 0; const inn = (v.find(([k]) => /entra/.test(k) && /nombre/.test(k)) || [])[1]; const out = (v.find(([k]) => /sale/.test(k) && /nombre/.test(k)) || [])[1]; if (inn || out) evs.push({ s, m: min, html: `<i class="evi sub">⇄</i><b>${nm(inn || '')}</b>${out ? ` <small>por ${nm(out)}</small>` : ''}` }); }
   }
   evs.sort((x, y) => x.m - y.m);
   const timeline = evs.length ? evs.map(e => `<div class="evrow ${e.s}"><div>${e.s === 'l' ? e.html : ''}</div><span class="evm">${e.m ? e.m + "'" : '—'}</span><div>${e.s === 'v' ? e.html : ''}</div></div>`).join('') : '<p class="muted small">Sin goles ni tarjetas en el acta.</p>';
   const team = s => {
     const T = a[s]; const groups = ['Portera', 'Defensas', 'Centrocampistas', 'Delanteras'];
-    const E = {}; for (const g of T.goals) if (g[2] !== '102') (E[g[3]] = E[g[3]] || { g: 0, y: 0, r: 0 }).g++; for (const k of T.cards) { const e = (E[k[3]] = E[k[3]] || { g: 0, y: 0, r: 0 }); if (k[2] === 'Y') e.y++; else e.r++; }
-    const row = p => { const e = E[p[6]] || {}; return `<button class="lrow" data-act="fplayer" data-a="${esc(a.c)}" data-s="${s}" data-p="${esc(p[6])}"><span class="disc sm">${esc(p[0])}</span><span class="ln"><b>${nm(p[1])}</b>${p[3] ? ' <i class="cap inl">C</i>' : ''}<small>${esc(p[5] || '')}</small></span><span class="le">${e.g ? `<i class="evi">${IC.ball}</i>${e.g > 1 ? e.g : ''}` : ''}${e.y ? IC.card('Y') : ''}${e.r ? IC.card('R') : ''}</span></button>`; };
+    const E = {}; for (const g of T.goals) if (g[2] !== '102') (E[g[3]] = E[g[3]] || { g: 0, y: 0, r: 0 }).g++; for (const k of T.cards) { const e = (E[k[3]] = E[k[3]] || { g: 0, y: 0, r: 0 }); if (k[2] === 'Y') e.y++; else if (k[2] === 'YY') e.yy = 1; else e.r++; }
+    const row = p => { const e = E[p[6]] || {}; return `<button class="lrow" data-act="fplayer" data-a="${esc(a.c)}" data-s="${s}" data-p="${esc(p[6])}"><span class="disc sm">${esc(p[0])}</span><span class="ln"><b>${nm(p[1])}</b>${p[3] ? ' <i class="cap inl">C</i>' : ''}<small>${esc(p[5] || '')}</small></span><span class="le">${e.g ? `<i class="evi">${IC.ball}</i>${e.g > 1 ? e.g : ''}` : ''}${e.yy ? IC.card('YY') : e.y ? IC.card('Y') : ''}${e.r ? IC.card('R') : ''}</span></button>`; };
     const tit = T.pl.filter(p => p[2]), sup = T.pl.filter(p => !p[2]);
     const byG = [0, 1, 2, 3].map(g => tit.filter(p => (p[4] ? 0 : POS_GROUP(p[5])) === g).sort((x, y) => +x[0] - +y[0]));
     return `<div class="card lcard"><div class="lhead">${crestHtml(T.name)}<b data-act="clasTeam" data-v="${esc(T.cod)}">${esc(title(T.name))}</b><small>${esc(T.esq || '')}</small></div>
@@ -2309,16 +2348,18 @@ function actaView(c) {
       ${sup.length ? `<div class="lgrp">Suplentes</div>${sup.sort((x, y) => +x[0] - +y[0]).map(row).join('')}` : ''}
       ${T.staff.length ? `<div class="lgrp">Cuerpo técnico</div>${T.staff.map(([r, n]) => `<div class="lrow st"><span class="ln"><b>${nm(n)}</b><small>${esc(r)}</small></span></div>`).join('')}` : ''}</div>`;
   };
-  const r = (() => { const gl = +a.l.g, gv = +a.v.g; if (a.l.cod === us) return gl > gv ? 'w' : gl === gv ? 'd' : 'l'; if (a.v.cod === us) return gv > gl ? 'w' : gl === gv ? 'd' : 'l'; return ''; })();
+  const susp = !!a.susp; const gL = susp ? a.l.goals.length : a.l.g, gV = susp ? a.v.goals.length : a.v.g;
+  const r = susp ? 'susp' : (() => { const gl = +a.l.g, gv = +a.v.g; if (a.l.cod === us) return gl > gv ? 'w' : gl === gv ? 'd' : 'l'; if (a.v.cod === us) return gv > gl ? 'w' : gl === gv ? 'd' : 'l'; return ''; })();
   return `<section class="pad">${back}
     <div class="card acthead"><div class="am"><span class="cap1">${d ? ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] : esc(a.fecha)}</span> · Jornada ${esc(a.j)}${a.hora ? ' · ' + esc(a.hora) : ''}</div>
       <div class="asc"><button class="ateam" data-act="clasTeam" data-v="${esc(a.l.cod)}">${crestHtml(a.l.name, 'big')}<b class="${a.l.cod === us ? 'us' : ''}">${esc(title(a.l.name))}</b></button>
-        <span class="ares ${r}">${esc(a.l.g)}<i>-</i>${esc(a.v.g)}</span>
+        <span class="ares ${r}">${esc(gL)}<i>-</i>${esc(gV)}${susp ? '<em class="estado">Suspendido</em>' : ''}</span>
         <button class="ateam" data-act="clasTeam" data-v="${esc(a.v.cod)}">${crestHtml(a.v.name, 'big')}<b class="${a.v.cod === us ? 'us' : ''}">${esc(title(a.v.name))}</b></button></div>
-      ${a.campo ? `<div class="am">${esc(title(lugarFmt(a.campo)))}</div>` : ''}</div>
+      ${susp ? `<div class="am">El partido se suspendió${a.motivo ? ' (' + esc(a.motivo) + ')' : ''}. Esto es lo que recoge el acta hasta entonces.</div>` : ''}</div>
     <div class="card"><div class="eyebrow">Alineaciones</div>${hPitch(a)}</div>
     <div class="card"><div class="eyebrow">Goles y tarjetas</div>${timeline}</div>
     ${team('l')}${team('v')}
+    ${campoCard(a.campo)}
     ${a.arb.length ? `<div class="card"><div class="eyebrow">Árbitros</div>${a.arb.map(([t, n]) => `<div class="lrow st"><span class="ln"><b>${nm(n)}</b><small>${esc(t)}</small></span></div>`).join('')}</div>` : ''}</section>`;
 }
 // Ficha de una jugadora: su partido y su temporada (actas de la federación)
@@ -2339,17 +2380,197 @@ function renderFPlayer(root, s) {
   }
   const body = `<div class="fphead"><span class="disc">${esc(p[0])}</span><div><b>${esc(nameFmt(p[1]))}</b>${p[3] ? ' <i class="cap inl">C</i>' : ''}<small>${esc(title(T.name))}${p[5] ? ' · ' + esc(p[5]) : ''}</small></div></div>
     <div class="eyebrow">En este partido</div>
-    <p class="small">${p[2] ? 'Titular' : 'Suplente'}${p[3] ? ', capitana' : ''}${gs.length ? ` · ${gs.length} gol${gs.length > 1 ? 'es' : ''} (${gs.map(g => g[0] + "'" + (g[2] === '101' ? ' pen.' : '')).join(', ')})` : ''}${cs.length ? ` · ${cs.map(k => (k[2] === 'Y' ? 'amarilla' : k[2] === 'YY' ? '2ª amarilla' : 'roja') + ' ' + k[0] + "'").join(', ')}` : ''}</p>
+    <p class="small">${p[2] ? 'Titular' : 'Suplente'}${p[3] ? ', capitana' : ''}${gs.length ? ` · ${gs.length} gol${gs.length > 1 ? 'es' : ''} (${gs.map(g => g[0] + "'" + (g[2] === '101' ? ' pen.' : '')).join(', ')})` : ''}${cs.length ? ` · ${cs.map(k => (k[2] === 'Y' ? 'amarilla' : k[2] === 'YY' ? 'segunda amarilla (expulsada)' : 'roja') + ' ' + k[0] + "'").join(', ')}` : ''}</p>
     ${P ? `<div class="eyebrow">Temporada</div><div class="tiles fp"><div class="tile"><small>Convocada</small><b>${P[3]}</b></div><div class="tile"><small>Titular</small><b>${P[4]}</b></div><div class="tile"><small>Goles</small><b>${P[5]}${P[6] ? `<small> (${P[6]} p.)</small>` : ''}</b></div><div class="tile"><small>Tarjetas</small><b class="tcards">${IC.card('Y')}${P[8]}<span></span>${IC.card('R')}${P[9]}</b></div></div>${P[10] ? `<p class="small muted">Capitana en ${P[10]} partido${P[10] > 1 ? 's' : ''}.</p>` : ''}` : ''}
     ${full}`;
   root.innerHTML = `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div><div class="ph"><h3>Jugadora</h3><button class="x" data-act="close" aria-label="Cerrar">×</button></div><div class="pb">${body}</div></div>`;
+}
+// ===== ACTUALIZAR CON LA FEDERACIÓN AL MOMENTO (botón ↻) =====
+// La web de la federación solo se puede leer desde la tarea de GitHub: el botón la lanza con la clave de GitHub de Marta
+// (guardada en la hoja de la app, fila «gh_token»), espera a que termine y carga los datos nuevos.
+const GH_API = 'https://api.github.com/repos/locust033/apolo_stats';
+const ghTok = () => str(S.ghToken || AV.cfg.gh_token).trim();
+const ghHead = t => ({ Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function applyFfcvJson(j) {
+  const snap = parseFfcvRows([['at', j.at], ...(j.rows || []).filter(x => x[0] !== 'at')]);
+  if (snap) { FFCV_SNAP = snap; try { localStorage.setItem(ffcvKey(), JSON.stringify(snap)); } catch (e) {} }
+  return snap;
+}
+function fedDiff(a, b) {
+  if (!b) return 'Sin datos nuevos.';
+  if (!a) return 'Datos de la federación cargados.';
+  const key = x => x[7] || `${x[0]}|${x[2]}|${x[3]}`;
+  const old = new Set(a.matches.map(key)); const nuevos = b.matches.filter(x => !old.has(key(x)));
+  const us = ourCod(); const mio = nuevos.find(x => x[2] === us || x[3] === us);
+  const sk = x => x.join('|'); const os = new Set(a.sanc.map(sk)); const ns = b.sanc.filter(x => !os.has(sk(x))).length;
+  const parts = [];
+  if (nuevos.length) parts.push(`${nuevos.length} resultado${nuevos.length > 1 ? 's' : ''} nuevo${nuevos.length > 1 ? 's' : ''}${mio ? ` (el nuestro: ${title(mio[4])} ${mio[6]} ${title(mio[5])})` : ''}`);
+  if (ns) parts.push(`${ns} sanci${ns > 1 ? 'ones nuevas' : 'ón nueva'}`);
+  return parts.length ? parts.join(' y ') + '.' : 'Ya estaba todo al día.';
+}
+async function fedNotify(text) {
+  showToast(text);
+  if (document.hidden) try { const reg = await navigator.serviceWorker.ready; await reg.showNotification('Datos de la federación', { body: text.replace(/<[^>]+>/g, ''), icon: 'icons/icon-192.png', tag: 'fed' }); } catch (e) {}
+}
+async function fedRefresh() {
+  if (UI.fed) return;
+  if (!ready()) return signIn('');
+  const team = ourCod(); if (!team) return;
+  UI.fed = { msg: 'Consultando la federación…' }; render();
+  const step = m => { if (UI.fed) { UI.fed.msg = m; render(); } };
+  try {
+    if (!ghTok() && appSid()) try { const rows = (await call('get_values', { range: `'AVISOS'!A1:B600`, sid: appSid() }, { read: true })).values || []; const t = (rows.find(r => r[0] === 'gh_token') || [])[1]; if (t) { S.ghToken = t; persist(); } } catch (e) {}
+    if (!fedOnly()) await refreshSheets().catch(() => {});
+    const tok = ghTok();
+    if (!tok) {
+      await setAvisosKeyApp('ffcv_sync:' + team, new Date().toISOString()).catch(() => {});
+      await loadFfcv(); if (!fedOnly()) await loadStats(true);
+      UI.fed = null; render();
+      return fedNotify('Para consultar la federación al momento falta la clave de GitHub (Ajustes › App). Sin ella, los datos se ponen al día solos cada pocas horas.');
+    }
+    const H = ghHead(tok); const t0 = Date.now(); const before = FFCV_SNAP;
+    const r = await fetch(`${GH_API}/actions/workflows/avisos.yml/dispatches`, { method: 'POST', headers: H, body: JSON.stringify({ ref: 'main', inputs: { team } }) });
+    if (r.status === 401 || r.status === 403 || r.status === 404) throw { message: 'GitHub no acepta la clave (¿ha caducado o le falta el permiso de Actions?). Revísala en Ajustes › App.' };
+    if (!r.ok) throw { message: `GitHub respondió ${r.status}.` };
+    let run = null;
+    for (let i = 0; i < 25 && !run; i++) {
+      await sleep(3000);
+      const j = await (await fetch(`${GH_API}/actions/workflows/avisos.yml/runs?event=workflow_dispatch&per_page=5`, { headers: H, cache: 'no-store' })).json().catch(() => ({}));
+      run = (j.workflow_runs || []).find(x => Date.parse(x.created_at) >= t0 - 20000) || null;
+    }
+    if (!run) throw { message: 'GitHub no ha empezado la consulta. Prueba otra vez en un rato.' };
+    step('Leyendo resultados, actas y sanciones…');
+    for (let i = 0; i < 80 && run.status !== 'completed'; i++) { await sleep(4000); run = await (await fetch(`${GH_API}/actions/runs/${run.id}`, { headers: H, cache: 'no-store' })).json().catch(() => run); }
+    if (run.status !== 'completed') throw { message: 'La consulta está tardando más de lo normal. Los datos llegarán solos en unos minutos.' };
+    step('Cargando los datos nuevos…');
+    const raw = await fetch(`${GH_API}/contents/data/ffcv/${team}.json?ref=main`, { headers: { ...H, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+    if (!raw.ok) throw { message: `No se pudieron leer los datos nuevos (${raw.status}).` };
+    const j = await raw.json();
+    const fresh = before && j.at && before.at && Date.parse(j.at) > Date.parse(before.at) || !before;
+    const snap = applyFfcvJson(j);
+    UI.fedFresh = Date.now(); for (const k of Object.keys(ACTAS)) delete ACTAS[k];
+    if (!fedOnly()) await loadStats(true).catch(() => {});
+    UI.fed = null; render();
+    fedNotify(fresh ? 'Actualizado con la federación. ' + fedDiff(before, snap) : 'La federación no ha respondido bien esta vez: los datos siguen siendo los de antes. Prueba de nuevo en un rato.');
+  } catch (e) { UI.fed = null; render(); fedNotify('No se pudo actualizar: ' + (e && e.message ? e.message : errText(e))); }
+}
+const fedBusyBar = () => UI.fed ? `<div class="fedbusy">${ballSpin()}<span>${esc(UI.fed.msg)}</span></div>` : '';
+// Clave de GitHub (Ajustes › App)
+function ghCard() {
+  const has = !!ghTok();
+  return `<div class="card"><h3 class="h3">Actualizar al momento</h3>
+    ${has && !UI.ghEdit ? `<div class="locked">${IC.check2}<b>Clave de GitHub guardada</b></div>
+      <p class="muted small">Con el botón ↻ la app consulta la federación en ese momento (tarda 1 o 2 minutos) y te avisa al terminar.</p>
+      <div class="acts"><button class="btn ghost" data-act="ghTest">Probar</button><button class="btn ghost" data-act="ghEdit">Cambiar</button></div>`
+    : `<p class="muted small">La web de la federación solo la puede leer la tarea de GitHub. Para que el botón ↻ la lance al momento hace falta una clave de GitHub con permiso para ejecutar las tareas del proyecto. Se guarda en tu hoja «Stats Apolo app», así sirve en todos tus móviles.</p>
+      <p class="small"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crear la clave en GitHub</a>: repositorio <b>apolo_stats</b>, permiso <b>Actions: Read and write</b>.</p>
+      ${field('Clave', `<input id="ghInput" type="password" value="" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" autocomplete="off">`)}
+      <div class="acts"><button class="btn primary" data-act="ghSave">Guardar</button>${has ? '<button class="btn ghost" data-act="ghCancel">Cancelar</button>' : ''}</div>`}
+    ${UI.ghMsg ? `<p class="small ${UI.ghOk ? 'ok' : 'muted'}">${esc(UI.ghMsg)}</p>` : ''}</div>`;
+}
+async function ghCheck(tok) {
+  const r = await fetch(`${GH_API}/actions/workflows/avisos.yml`, { headers: ghHead(tok), cache: 'no-store' }).catch(() => null);
+  return !!(r && r.ok);
+}
+// ===== PARTIDOS SIN JUGAR O SUSPENDIDOS: información, campo, bajas y alineaciones probables =====
+// Partido de la jornada a partir de su acta: [jugado] de M, [por jugar o suspendido] de F
+function gameOf(c) {
+  if (!FFCV_SNAP || !c) return null;
+  const m = FFCV_SNAP.matches.find(x => x[7] === c);
+  if (m) return { j: m[0], d: dmy(m[1]), lc: m[2], vc: m[3], ln: m[4], vn: m[5], sc: scoreOf(m[6]), acta: c };
+  const f = (FFCV_SNAP.fix || []).find(x => x[8] === c);
+  if (f) return { j: f[0], d: dmy(f[1]), hora: f[2], lc: f[3], vc: f[4], ln: f[5], vn: f[6], campo: f[7], acta: c, st: f[9], motivo: f[10] };
+  return null;
+}
+const ESTADO = { 3: 'Suspendido', 2: 'Aplazado' };
+const estadoOf = g => g && (ESTADO[g.st] || (g.motivo ? title(g.motivo) : ''));
+// Dirección del campo (la de la federación) y botón para Google Maps
+function campoCard(name) {
+  if (!name) return '';
+  const c = (FFCV_SNAP && FFCV_SNAP.campos || {})[campoKey(name)];
+  const addr = c ? [c.dir, [c.cp, c.loc].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '';
+  const q = c && c.lat && c.lng && +c.lat && +c.lng ? `${c.lat},${c.lng}` : [name, addr].filter(Boolean).join(', ');
+  return `<div class="card campo"><div class="eyebrow">Campo</div><b>${esc(title(lugarFmt(name)))}</b>${addr ? `<p class="muted small">${esc(addr)}</p>` : ''}
+    <a class="btn primary wide maps" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener">${IC.pin}Cómo llegar</a></div>`;
+}
+// Sanciones de un equipo: cada sanción empieza a contar el primer partido después del comité
+const ymdDay = v => { const m = str(v).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+function sancionesDe(cod) {
+  if (!FFCV_SNAP) return [];
+  const played = FFCV_SNAP.matches.filter(x => (x[2] === cod || x[3] === cod) && scoreOf(x[6])).map(x => ({ d: dmy(x[1]), j: x[0] }));
+  const fut = (FFCV_SNAP.fix || []).filter(x => (x[3] === cod || x[4] === cod) && x[3] && x[4] && x[9] !== '3' && !/descansa/i.test(x[5] + ' ' + x[6]))
+    .map(x => ({ d: dmy(x[1]), j: x[0], acta: x[8], oppCod: x[3] === cod ? x[4] : x[3], opp: x[3] === cod ? x[6] : x[5] }))
+    .sort((a, b) => ((a.d ? +a.d : 9e15) - (b.d ? +b.d : 9e15)) || a.j - b.j);
+  const g = new Map();
+  for (const s of FFCV_SNAP.sanc.filter(s => s[2] === cod)) {
+    const k = (s[7] || noacc(up(s[3]))) + '|' + s[0]; const o = g.get(k) || { n: nameFmt(s[3]), lic: s[7], fecha: s[0], j: s[1], partidos: 0, motivos: [] };
+    o.partidos += +s[6] || 0; const mt = str(s[5] || s[4]).trim(); if (mt && !o.motivos.includes(mt)) o.motivos.push(mt); g.set(k, o);
+  }
+  return [...g.values()].map(o => {
+    const cd = ymdDay(o.fecha); const after = x => !cd || !x.d || x.d > cd;
+    const served = played.filter(after).length; const pend = Math.max(0, o.partidos - served);
+    return { ...o, served, pend, misses: fut.filter(after).slice(0, pend) };
+  }).sort((a, b) => (b.pend > 0) - (a.pend > 0) || str(b.fecha).localeCompare(str(a.fecha)));
+}
+const motivoCorto = m => { const t = str(m).trim().replace(/\s+/g, ' '); return /doble amonestaci/i.test(t) ? 'Doble amarilla' : t.charAt(0).toUpperCase() + t.slice(1); };
+const fechaCorta = v => { const d = ymdDay(v); return d ? `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}` : esc(v); };
+function sancItem(o) {
+  const us = ourCod();
+  const miss = o.misses.map(x => `J${x.j}${x.oppCod === us ? ' <b>contra nosotras</b>' : ` vs ${esc(title(x.opp))}`}`);
+  const st = o.pend ? (miss.length ? `No puede jugar: ${miss.join(', ')}` : `Le ${o.pend > 1 ? 'quedan ' + o.pend + ' partidos' : 'queda 1 partido'}`) : 'Ya cumplida';
+  return `<li class="${o.pend ? 'bad' : 'done'}"><b>${esc(o.n)}</b><span>Comité del ${fechaCorta(o.fecha)} · ${o.motivos.map(motivoCorto).map(esc).join(' · ')} · ${o.partidos} partido${o.partidos > 1 ? 's' : ''}</span><em>${st}</em></li>`;
+}
+// Once probable: las titulares de sus últimos partidos (los más recientes pesan más), sin las sancionadas
+const PRE_N = 5;
+function lastActas(cod) {
+  return FFCV_SNAP.matches.filter(x => (x[2] === cod || x[3] === cod) && x[7] && scoreOf(x[6])).sort((a, b) => b[0] - a[0]).slice(0, PRE_N).map(x => x[7]);
+}
+function probable(cod, name, outLic) {
+  const cs = lastActas(cod); const pend = cs.filter(c => !ACTAS[c] || ACTAS[c] === 'loading'); pend.forEach(c => { if (!ACTAS[c]) loadActa(c); });
+  if (pend.length) return { loading: true };
+  const P = new Map(); const esq = {}; let n = 0;
+  cs.forEach((c, i) => { const a = ACTAS[c]; if (!a || typeof a !== 'object') return; const T = a.l.cod === cod ? a.l : a.v.cod === cod ? a.v : null; if (!T || !T.pl.length) return;
+    n++; if (T.esq) esq[T.esq] = (esq[T.esq] || 0) + 1; const w = PRE_N - i;
+    for (const p of T.pl) { const k = p[6] || p[1]; const o = P.get(k) || { p, w: 0, tit: 0, gk: 0, pos: {} };
+      if (!o.p[5] && p[5]) o.p = p; if (p[2]) { o.tit++; o.w += w; if (p[4]) o.gk++; if (p[5]) o.pos[p[5]] = (o.pos[p[5]] || 0) + 1; } P.set(k, o); } });
+  const out = new Set(outLic);
+  const all = [...P.values()].filter(o => o.tit && !out.has(o.p[6]) && !out.has(noacc(up(o.p[1]))));
+  const gk = all.filter(o => o.gk).sort((a, b) => b.w - a.w)[0];
+  const rest = all.filter(o => o !== gk).sort((a, b) => b.w - a.w || b.tit - a.tit).slice(0, gk ? 10 : 11);
+  const pick = [gk, ...rest].filter(Boolean).map(o => { const pos = Object.entries(o.pos).sort((a, b) => b[1] - a[1])[0]; return { o, row: [o.p[0], o.p[1], 1, 0, o === gk ? 1 : 0, pos ? pos[0] : '', o.p[6]] }; });
+  const e = Object.entries(esq).sort((a, b) => b[1] - a[1])[0];
+  return { n, side: { cod, name, esq: e ? e[0] : '', pl: pick.map(x => x.row), goals: [], cards: [], staff: [] }, list: pick.map(x => ({ p: x.row, tit: x.o.tit })) };
+}
+function preView(g, a, back) {
+  const us = ourCod(); const d = g.d; const est = estadoOf(g);
+  const hora = (a && a.hora) || g.hora; const campo = (a && a.campo) || g.campo;
+  const sl = sancionesDe(g.lc).filter(o => o.misses.some(x => x.acta === g.acta)), sv = sancionesDe(g.vc).filter(o => o.misses.some(x => x.acta === g.acta));
+  const L = probable(g.lc, g.ln, sl.map(o => o.lic || noacc(up(o.n)))), V = probable(g.vc, g.vn, sv.map(o => o.lic || noacc(up(o.n))));
+  let pitch = '';
+  if (L.loading || V.loading) pitch = `<p class="muted small">${ballSpin()} Mirando sus últimos partidos…</p>`;
+  else if (L.side.pl.length || V.side.pl.length) pitch = hPitch({ c: 'pre', l: L.side, v: V.side }).replace(/data-act="fplayer"/g, 'data-act="noop"');
+  else pitch = '<p class="muted small">Todavía no hay actas para calcularlas.</p>';
+  const plist = (X, nm) => X.loading || !X.list.length ? '' : `<div class="card lcard"><div class="lhead">${crestHtml(nm)}<b data-act="clasTeam" data-v="${esc(X.side.cod)}">${esc(title(nm))}</b><small>${esc(X.side.esq || '')}</small></div>
+    ${X.list.map(({ p, tit }) => `<div class="lrow"><span class="disc sm">${esc(p[0])}</span><span class="ln"><b>${esc(nameFmt(p[1]))}</b><small>${esc(p[5] || (p[4] ? 'P' : ''))}</small></span><span class="le muted small">titular ${tit}/${X.n}</span></div>`).join('')}</div>`;
+  const bajas = (list, nm) => list.length ? `<p class="small"><b>${esc(title(nm))}</b></p><ul class="slist">${list.map(sancItem).join('')}</ul>` : '';
+  return `<section class="pad">${back}
+    <div class="card acthead"><div class="am"><span class="cap1">${d ? ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] : 'Sin fecha'}</span> · Jornada ${esc(g.j)}</div>
+      <div class="asc"><button class="ateam" data-act="clasTeam" data-v="${esc(g.lc)}">${crestHtml(g.ln, 'big')}<b class="${g.lc === us ? 'us' : ''}">${esc(title(g.ln))}</b></button>
+        <span class="ares pre">${est ? `<em class="estado">${esc(est)}</em>` : esc(hora || 'vs')}</span>
+        <button class="ateam" data-act="clasTeam" data-v="${esc(g.vc)}">${crestHtml(g.vn, 'big')}<b class="${g.vc === us ? 'us' : ''}">${esc(title(g.vn))}</b></button></div></div>
+    ${campoCard(campo)}
+    ${a && a.arb && a.arb.length ? `<div class="card"><div class="eyebrow">Árbitros</div>${a.arb.map(([t, n]) => `<div class="lrow st"><span class="ln"><b>${esc(nameFmt(n))}</b><small>${esc(t)}</small></span></div>`).join('')}</div>` : ''}
+    <div class="card"><div class="eyebrow">Bajas por sanción</div>${sl.length || sv.length ? bajas(sl, g.ln) + bajas(sv, g.vn) : '<p class="muted small">Ninguna jugadora sancionada para este partido.</p>'}</div>
+    <div class="card"><div class="eyebrow">Alineaciones probables</div>${pitch}<p class="muted small center">Según las titulares de sus últimos ${PRE_N} partidos, sin las sancionadas.</p></div>
+    ${plist(L, g.ln)}${plist(V, g.vn)}</section>`;
 }
 // ===== RESULTADOS DE CADA JORNADA (todos los partidos del grupo) =====
 const allJ = () => { if (!FFCV_SNAP) return 0; const js = [...FFCV_SNAP.matches, ...(FFCV_SNAP.fix || []), ...FFCV_SNAP.cal].map(x => +x[0]).filter(n => n > 0); return js.length ? Math.max(...js) : 0; };
 function jornadaGames(j) {
   const g = [];
   for (const x of FFCV_SNAP.matches) if (x[0] === j) g.push({ d: dmy(x[1]), lc: x[2], vc: x[3], ln: x[4], vn: x[5], sc: scoreOf(x[6]), acta: x[7] });
-  for (const x of FFCV_SNAP.fix || []) if (x[0] === j && !/descansa/i.test(x[5] + ' ' + x[6]) && x[3] && x[4]) g.push({ d: dmy(x[1]), hora: x[2], lc: x[3], vc: x[4], ln: x[5], vn: x[6], campo: x[7] });
+  for (const x of FFCV_SNAP.fix || []) if (x[0] === j && !/descansa/i.test(x[5] + ' ' + x[6]) && x[3] && x[4]) g.push({ d: dmy(x[1]), hora: x[2], lc: x[3], vc: x[4], ln: x[5], vn: x[6], campo: x[7], acta: x[8], st: x[9], motivo: x[10] });
   g.sort((a, b) => ((a.d ? +a.d : 9e15) - (b.d ? +b.d : 9e15)) || str(a.hora).localeCompare(str(b.hora)));
   const playing = new Set(g.flatMap(x => [x.lc, x.vc]));
   const rest = FFCV_SNAP.clas.filter(c => !playing.has(c[1])).map(c => c[2]);
@@ -2360,7 +2581,7 @@ function resultsView() {
   const j = Math.min(Math.max(1, S.ui.resJ || lastPlayedJ() || 1), N);
   const { games, rest } = jornadaGames(j); const us = ourCod();
   const dayName = d => d ? ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3) : '';
-  const done = games.filter(x => x.sc).length;
+  const done = games.filter(x => x.sc).length; games.filter(x => x.st === '3' && x.acta && !ACTAS[x.acta]).forEach(x => loadActa(x.acta));
   const nav = `<div class="jnav"><button class="btn icon" data-act="resJ" data-v="${j - 1}" ${j <= 1 ? 'disabled' : ''} aria-label="Jornada anterior">‹</button>
     <select class="resj" data-act-change="resJ">${Array.from({ length: N }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === j ? 'selected' : ''}>Jornada ${n}</option>`).join('')}</select>
     <button class="btn icon" data-act="resJ" data-v="${j + 1}" ${j >= N ? 'disabled' : ''} aria-label="Jornada siguiente">›</button></div>`;
@@ -2368,8 +2589,9 @@ function resultsView() {
   const rows = games.map(x => {
     const mine = x.lc === us || x.vc === us; let cls = '';
     if (x.sc && mine) { const [a, b] = x.lc === us ? x.sc : [x.sc[1], x.sc[0]]; cls = a > b ? 'w' : a === b ? 'd' : 'l'; }
-    const mid = x.sc ? `<span class="rsc ${cls}">${x.sc[0]}<i>-</i>${x.sc[1]}</span>` : `<span class="rsc pend">${esc(x.hora || '—')}</span>`;
-    return `<div class="rgame ${mine ? 'mine' : ''} ${x.acta ? 'tap' : ''}" ${x.acta ? `data-act="actaOpen" data-v="${esc(x.acta)}"` : ''}><div class="rmeta"><span class="cap1">${esc(dayName(x.d))}</span>${!x.sc && x.campo ? ` · ${esc(title(lugarFmt(x.campo)))}` : ''}</div>
+    const est = estadoOf(x);
+    const mid = x.sc ? `<span class="rsc ${cls}">${x.sc[0]}<i>-</i>${x.sc[1]}</span>` : est ? `<span class="rsc susp">${esc(est.slice(0, 5))}.</span>` : `<span class="rsc pend">${esc(x.hora || '—')}</span>`;
+    return `<div class="rgame ${mine ? 'mine' : ''} ${x.acta ? 'tap' : ''}" ${x.acta ? `data-act="actaOpen" data-v="${esc(x.acta)}"` : ''}><div class="rmeta"><span class="cap1">${esc(dayName(x.d))}</span>${est ? ` · <b class="estado">${esc(est)}</b>` : !x.sc && x.campo ? ` · ${esc(title(lugarFmt(x.campo)))}` : ''}</div>
       <div class="rline">${side(x.lc, x.ln, 'l')}${mid}${side(x.vc, x.vn, 'v')}</div></div>`;
   }).join('');
   return `${nav}<div class="card rescard"><div class="eyebrow">${done === games.length && games.length ? 'Jornada terminada' : done ? `${done} de ${games.length} partidos jugados` : 'Por jugar'}</div>${rows || '<p class="muted small">Sin partidos en esta jornada.</p>'}
@@ -2381,7 +2603,7 @@ function clasView() {
   if (S.ui.clasTeam && FFCV_SNAP.clas.some(c => c[1] === S.ui.clasTeam)) return clasTeamView(S.ui.clasTeam);
   const cv = S.ui.clasView || 'res';
   const top = `<div class="clastop"><div class="seg wide clastabs">${[['res', 'Resultados'], ['tabla', 'Clasificación']].map(([v, l]) => `<button class="${cv === v ? 'on' : ''}" data-act="clasView" data-v="${v}">${l}</button>`).join('')}</div>
-    <button class="refbtn" data-act="calRefresh" ${UI.calBusy ? 'disabled' : ''} aria-label="Actualizar con la federación" title="Actualizar con la federación">${UI.calBusy ? ballSpin() : '↻'}</button></div>`;
+    <button class="refbtn" data-act="calRefresh" ${UI.fed ? 'disabled' : ''} aria-label="Actualizar con la federación" title="Actualizar con la federación">${UI.fed ? ballSpin() : '↻'}</button></div>${fedBusyBar()}`;
   const age = `<p class="muted small center">Datos de la federación: ${ffcvAge()}.</p>`;
   if (cv === 'res') return `<section class="pad">${top}${resultsView()}${age}</section>`;
   const lastJ = lastPlayedJ(); const mode = S.ui.clasMode || 'all'; const upTo = Math.min(S.ui.clasJ || lastJ, lastJ);
@@ -2749,7 +2971,9 @@ function liveView(m) {
   const imported = !hasGoalEvents(m) && m.imp && m.imp.score.final;
   const nTit = Object.values(m.lineup).filter(id => m.called[id]).length;
   return `${lockBar(m)}<div class="board">
-      <div class="score"><span class="t">${esc(title(m.team).replace(/^C\.d\. /i, ''))}</span><b>${imported ? esc(ourView(m.imp.score.final, awayOf(m.title))).replace(' - ', '<i>–</i>') : `${gf}<i>–</i>${gc}`}</b><span class="t">${esc(title(m.info.rival).replace(/^[A-Z]\.[A-Z]\.\s*/i, ''))}</span></div>
+      ${(() => { const away = awayOf(m.title); const usN = esc(title(m.team).replace(/^C\.d\. /i, '')), rvN = esc(title(m.info.rival).replace(/^[A-Z]\.[A-Z]\.\s*/i, ''));
+        const [a, b] = imported ? str(ourView(m.imp.score.final, away)).split(/\s*-\s*/) : [gf, gc];
+        return away ? `<div class="score"><span class="t">${rvN}</span><b>${esc(b)}<i>–</i>${esc(a)}</b><span class="t us">${usN}</span></div>` : `<div class="score"><span class="t us">${usN}</span><b>${esc(a)}<i>–</i>${esc(b)}</b><span class="t">${rvN}</span></div>`; })()}
       <div class="clockrow"><span class="phase">${PHASE_LBL[m.clock.phase]}</span><span class="clock" data-clock>${clockText(m)}</span>
         ${m.clock.phase === 'h1' || m.clock.phase === 'h2' ? '<button class="link" data-act="adjust">Ajustar</button>' : ''}</div>
       <div class="phasebtns">${PHASE_BTN[m.clock.phase] ? `<button class="btn primary" data-act="phase">${PHASE_BTN[m.clock.phase]}</button>` : ''}
@@ -2980,10 +3204,7 @@ function scoutView(forceCod = null, embedded = false, noRes = false) {
   const posOrder = ['P', 'LD', 'DFC', 'LI', 'MD', 'MC', 'MI', 'ED', 'EI', 'DC', ''];
   eleven.sort((a, b) => posOrder.indexOf(a.pos) - posOrder.indexOf(b.pos));
   // sanciones
-  const sanc = FFCV_SNAP.sanc.filter(s => s[2] === cod).map(s => {
-    const after = res.filter(r => { const d = dmy(r.fecha); return d && d > new Date(s[0]); }).length;
-    return { n: nameFmt(s[3]), motivo: s[5] || s[4], partidos: s[6], fecha: s[0], pend: Math.max(0, s[6] - after) };
-  });
+  const sanc = sancionesDe(cod);
   // rivales comunes
   const ours = teamResults(ourCod());
   const common = [...new Set(ours.map(o => o.oppCod))].filter(c => c !== cod).map(c => ({ c, name: (ours.find(o => o.oppCod === c) || {}).opp, us: ours.filter(o => o.oppCod === c), them: res.filter(o => o.oppCod === c) })).filter(x => x.them.length);
@@ -2991,13 +3212,13 @@ function scoutView(forceCod = null, embedded = false, noRes = false) {
   const row = (p, extra) => `<li><span class="disc sm">${esc(p.d)}</span><b>${esc(p.n)}</b>${p.pos ? `<small>${esc(p.pos)}</small>` : ''}<span class="sp"></span>${extra}</li>`;
   return `${chips}
   ${noRes ? '' : `  <div class="card">
-    <div class="eyebrow">${isNext ? 'Rival de esta jornada' : 'Equipo'} · ${ffcvAge()} <button class="link small" data-act="ffcvSync" ${UI.ffcvAsked ? 'disabled' : ''}>${UI.ffcvAsked ? 'Actualización pedida' : 'Actualizar'}</button></div>
+    <div class="eyebrow">${isNext ? 'Rival de esta jornada' : 'Equipo'} · ${ffcvAge()} <button class="link small" data-act="ffcvSync" ${UI.fed ? 'disabled' : ''}>${UI.fed ? 'Actualizando…' : 'Actualizar'}</button></div>
     <h2 class="h">${esc(title(t[2]))}</h2>
     <div class="tiles"><div class="tile"><small>Posición</small><b>${t[0]}º</b></div><div class="tile"><small>Puntos</small><b>${t[9]}</b></div><div class="tile"><small>V-E-D</small><b>${t[4]}-${t[5]}-${t[6]}</b></div><div class="tile"><small>Goles</small><b>${t[7]}:${t[8]}</b></div></div>
     <div class="sumline"><span class="muted small">Racha</span>${t[10].split('').map(pill).join('')}<span class="sp"></span>${esTop ? `<span class="muted small">Sistema habitual <b>${esc(esTop[0])}</b> (${esTop[1]}/${team.es.length})</span>` : ''}</div>
   </div>`}
   <div class="card"><div class="eyebrow">Sancionadas</div>
-    ${sanc.length ? `<ul class="slist">${sanc.map(s => `<li class="${s.pend ? 'bad' : ''}"><b>${esc(s.n)}</b><span>${esc(s.motivo)} · ${s.partidos} partido${s.partidos > 1 ? 's' : ''}</span><em>${s.pend ? `No debería jugar: le ${s.pend > 1 ? 'quedan ' + s.pend + ' partidos' : 'queda 1 partido'}` : 'Ya cumplida'}</em></li>`).join('')}</ul>` : '<p class="muted small">Sin sanciones publicadas por el comité para este equipo.</p>'}
+    ${sanc.length ? `<ul class="slist">${sanc.map(sancItem).join('')}</ul>` : '<p class="muted small">Sin sanciones publicadas por el comité para este equipo.</p>'}
     ${cards.some(p => p.y >= 4) ? `<p class="small">Con 4 amarillas (cerca del ciclo): ${cards.filter(p => p.y >= 4).map(p => `<b>${esc(p.n)}</b>`).join(', ')}</p>` : ''}
   </div>
   ${noRes ? (head2.length ? `<div class="card"><div class="eyebrow">Contra nosotras</div><p class="small">${head2.map(r => `<b>${r.home ? `${r.gf}-${r.ga}` : `${r.ga}-${r.gf}`}</b> (J${r.j})`).join(', ')}</p></div>` : '') : `<div class="card"><div class="eyebrow">Últimos resultados</div>
@@ -3028,6 +3249,7 @@ function settingsView() {
     <p class="muted small">${ready() ? `Conectada con tu cuenta de Google. La sesión dura hasta las ${new Date(AUTH.exp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} y luego se renueva sola.` : 'Sin sesión.'}</p>
     <div class="acts">${ready() ? '<button class="btn ghost" data-act="signout">Cerrar sesión</button>' : '<button class="btn primary" data-act="signin">Entrar con Google</button>'}</div></div>
     ${appSheetCard()}
+    ${appSid() ? ghCard() : ''}
     ${appSid() ? avisosCard() : ''}</section>`;
   return `<section class="pad">${S.settings.sid || appSid() ? seg : ''}<div class="card">
     ${S.settings.sid && !UI.editSid
@@ -3068,7 +3290,8 @@ async function avisosLoad() {
   try {
     const p = await call('get_values', { range: `'AVISOS'!A1:D500`, sid: appSid() }, { read: true });
     AV.rows = (p.values || []).map(r => r.slice());
-    for (const r of AV.rows) if (['martes', 'antes', 'partido', 'vapid_public'].includes(r[0])) AV.cfg[r[0]] = r[1] ?? '';
+    for (const r of AV.rows) if (['martes', 'antes', 'partido', 'vapid_public', 'gh_token'].includes(r[0])) AV.cfg[r[0]] = r[1] ?? '';
+    if (AV.cfg.gh_token && S.ghToken !== AV.cfg.gh_token) { S.ghToken = AV.cfg.gh_token; persist(); }
   } catch (e) { AV.rows = []; }
   AV.loaded = true;
   try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); AV.subscribed = !!sub && AV.rows.some(r => r[0] === 'sub' && str(r[1]).includes(sub.endpoint)); } catch (e) { AV.subscribed = false; }
@@ -3641,15 +3864,17 @@ const ACT = {
   fedConnect() { UI.addT = { q: '', sel: S.settings.ffcv, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer', convert: sid() }; render(); window.scrollTo(0, 0); },
   calDay(el) { openSheet({ type: 'calday', n: +el.dataset.n }); },
   calOpenJ(el) { UI.sheet = null; renderSheet(); S.ui.tab = 'match'; S.ui.home = false; UI.unlocked = {}; UI.editStats = {}; UI.rpEdit = null; S.ui.railOpen = false; UI.sync = null; openMatch(el.dataset.id); window.scrollTo(0, 0); },
-  async calRefresh() {
-    if (!ready()) return signIn('');
-    UI.calBusy = true; render();
-    try {
-      if (!fedOnly()) await refreshSheets(); await loadFfcv(); if (!fedOnly()) await loadStats(true);
-      try { await setAvisosKeyApp('ffcv_sync:' + ourCod(), new Date().toISOString()); UI.ffcvAsked = true; } catch (e) {}
-    } catch (e) { showToast('No se pudo actualizar: ' + errText(e)); }
-    UI.calBusy = false; render();
+  calRefresh() { fedRefresh(); },
+  async ghSave() {
+    const v = str(($('#ghInput') || {}).value).trim(); if (!v) return;
+    UI.ghMsg = 'Comprobando la clave…'; UI.ghOk = false; render();
+    if (!(await ghCheck(v))) { UI.ghMsg = 'GitHub no acepta esa clave. Revisa que sea del repositorio apolo_stats y tenga «Actions: Read and write».'; return render(); }
+    try { await setAvisosKeyApp('gh_token', v); } catch (e) { UI.ghMsg = 'No se pudo guardar en la hoja: ' + errText(e); return render(); }
+    S.ghToken = v; AV.cfg.gh_token = v; persist(); UI.ghEdit = false; UI.ghMsg = 'Guardada. Ya puedes usar ↻ para actualizar al momento.'; UI.ghOk = true; render();
   },
+  async ghTest() { UI.ghMsg = 'Comprobando…'; UI.ghOk = false; render(); const ok = await ghCheck(ghTok()); UI.ghOk = ok; UI.ghMsg = ok ? 'La clave funciona.' : 'GitHub ya no acepta esta clave (puede haber caducado). Pon una nueva.'; render(); },
+  ghEdit() { UI.ghEdit = true; UI.ghMsg = ''; render(); },
+  ghCancel() { UI.ghEdit = false; UI.ghMsg = ''; render(); },
   calMove(el) { const [y, mo] = (S.ui.calMonth || calStartMonth()).split('-').map(Number); const d = new Date(y, mo - 1 + (+el.dataset.v), 1); S.ui.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; persist(); render(); },
   tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') { S.ui.clasTeam = null; S.ui.acta = null; } S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
   step(el) { S.ui.step = el.dataset.v; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
@@ -3851,12 +4076,7 @@ const ACT = {
       AV.subscribed = false; await avisosSaveCfg('Avisos desactivados en este móvil.'); } catch (e) { AV.msg = errText(e); render(); }
   },
   async avTest() { try { const reg = await navigator.serviceWorker.ready; await reg.showNotification('Apolo', { body: 'Así se verán los avisos.', icon: 'icons/icon-192.png', tag: 'test' }); } catch (e) { AV.msg = String(e.message || e); render(); } },
-  async ffcvSync() {
-    if (!ready()) return signIn('');
-    UI.ffcvAsked = true; render();
-    try { await setAvisosKeyApp('ffcv_sync:' + ourCod(), new Date().toISOString());  }
-    catch (e) { UI.ffcvAsked = false; showToast('No se pudo pedir: ' + errText(e)); }
-  },
+  ffcvSync() { fedRefresh(); },
   rpTag(el) { const m = cur(); const p = m.rival.players[+el.dataset.i]; p.tag = p.tag ? '' : 'Goleadora'; p.fed = false; touch(m); },
   rpPos(el) { const m = cur(); const p = m.rival.players[+el.dataset.i]; p.pos = p.pos === el.dataset.v ? '' : el.dataset.v; p.fed = false; touch(m); },
   rpAdd() { const m = cur(); m.rival.players.push({ name: '', dorsal: '', pos: '', goals: 0, y: 0, r: 0, tag: '', info: '', note: '', fed: false }); UI.rpEdit = m.rival.players.length - 1; touch(m); },
