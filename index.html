@@ -2505,7 +2505,11 @@ function campoCard(name) {
 const ymdDay = v => { const m = str(v).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 function sancionesDe(cod) {
   if (!FFCV_SNAP) return [];
-  const played = FFCV_SNAP.matches.filter(x => (x[2] === cod || x[3] === cod) && scoreOf(x[6])).map(x => ({ d: dmy(x[1]), j: x[0] }));
+  // partidos que cuentan para cumplir: los jugados y los suspendidos ya empezados (la sancionada no pudo jugarlos)
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const played = [...FFCV_SNAP.matches.filter(x => (x[2] === cod || x[3] === cod) && scoreOf(x[6])).map(x => ({ d: dmy(x[1]), j: x[0] })),
+    ...(FFCV_SNAP.fix || []).filter(x => (x[3] === cod || x[4] === cod) && x[9] === '3' && dmy(x[1]) && dmy(x[1]) < today).map(x => ({ d: dmy(x[1]), j: x[0], susp: 1 }))]
+    .sort((a, b) => ((a.d ? +a.d : 0) - (b.d ? +b.d : 0)) || a.j - b.j);
   const fut = (FFCV_SNAP.fix || []).filter(x => (x[3] === cod || x[4] === cod) && x[3] && x[4] && x[9] !== '3' && !/descansa/i.test(x[5] + ' ' + x[6]))
     .map(x => ({ d: dmy(x[1]), j: x[0], acta: x[8], oppCod: x[3] === cod ? x[4] : x[3], opp: x[3] === cod ? x[6] : x[5] }))
     .sort((a, b) => ((a.d ? +a.d : 9e15) - (b.d ? +b.d : 9e15)) || a.j - b.j);
@@ -2516,8 +2520,8 @@ function sancionesDe(cod) {
   }
   return [...g.values()].map(o => {
     const cd = ymdDay(o.fecha); const after = x => !cd || !x.d || x.d > cd;
-    const served = played.filter(after).length; const pend = Math.max(0, o.partidos - served);
-    return { ...o, served, pend, misses: fut.filter(after).slice(0, pend) };
+    const sv = played.filter(after).slice(0, o.partidos); const served = sv.length; const pend = Math.max(0, o.partidos - served);
+    return { ...o, served, pend, inSusp: sv.filter(x => x.susp).map(x => x.j), misses: fut.filter(after).slice(0, pend) };
   }).sort((a, b) => (b.pend > 0) - (a.pend > 0) || str(b.fecha).localeCompare(str(a.fecha)));
 }
 const motivoCorto = m => { const t = str(m).trim().replace(/\s+/g, ' '); return /doble amonestaci/i.test(t) ? 'Doble amarilla' : t.charAt(0).toUpperCase() + t.slice(1); };
@@ -2525,7 +2529,7 @@ const fechaCorta = v => { const d = ymdDay(v); return d ? `${d.getDate()} ${MESE
 function sancItem(o) {
   const us = ourCod();
   const miss = o.misses.map(x => `J${x.j}${x.oppCod === us ? ' <b>contra nosotras</b>' : ` vs ${esc(title(x.opp))}`}`);
-  const st = o.pend ? (miss.length ? `No puede jugar: ${miss.join(', ')}` : `Le ${o.pend > 1 ? 'quedan ' + o.pend + ' partidos' : 'queda 1 partido'}`) : 'Ya cumplida';
+  const st = o.pend ? (miss.length ? `No puede jugar: ${miss.join(', ')}` : `Le ${o.pend > 1 ? 'quedan ' + o.pend + ' partidos' : 'queda 1 partido'}`) : `Ya cumplida${o.inSusp.length ? ` (en el partido suspendido de la J${o.inSusp.join(', J')})` : ''}`;
   return `<li class="${o.pend ? 'bad' : 'done'}"><b>${esc(o.n)}</b><span>Comité del ${fechaCorta(o.fecha)} · ${o.motivos.map(motivoCorto).map(esc).join(' · ')} · ${o.partidos} partido${o.partidos > 1 ? 's' : ''}</span><em>${st}</em></li>`;
 }
 // Once probable: las titulares de sus últimos partidos (los más recientes pesan más), sin las sancionadas
