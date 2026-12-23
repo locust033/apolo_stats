@@ -1,0 +1,21 @@
+// Diagnóstico temporal: imprime datos crudos de la federación
+import { get } from './ffcvhttp.mjs';
+const strip = o => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'string' && (v.startsWith('data:') || v.length > 400)) ? v.slice(0, 60) + '…' : v));
+const T = '22', C = '905431652', G = '905431654', qs = `cod_temporada=${T}&cod_competicion=${C}&cod_grupo=${G}`;
+const jf = await get(`api/filtros/jornadas_fetch.php?cod_grupo=${G}`);
+const j9 = (jf.jornadas || []).map(j => +j.codjornada).sort((a, b) => a - b)[8];
+const r = await get(`api/partidos/resultados_por_grupo_jornada_data.php?${qs}&cod_jornada=${j9}`);
+console.log('KEYS-RES', Object.keys(r));
+for (const p of r.partidos || []) console.log('PARTIDO', JSON.stringify(strip(p)));
+const tor = (r.partidos || []).find(p => /Enguera/.test(p.visitante)) || {};
+const f = await get(`api/partidos/ficha_partido_ajax.php?cod_partido=${tor.codacta}`);
+console.log('FICHA-SUSP-KEYS', Object.keys(f).join(','));
+const pick = o => Object.fromEntries(Object.entries(o).filter(([k]) => !/jugadores|foto|sustituciones|escudo/.test(k)));
+console.log('FICHA-SUSP', JSON.stringify(strip(pick(f))));
+const f2 = await get(`api/partidos/ficha_partido_ajax.php?cod_partido=26527355`);
+console.log('FICHA-NEXT', JSON.stringify(strip(pick(f2))));
+console.log('FICHA-NEXT-JUG', (f2.jugadores_equipo_local || []).length, (f2.jugadores_equipo_visitante || []).length);
+const sf = await get(`api/filtros/sanciones_fechas_fetch.php?${qs}`);
+console.log('SANC-FECHAS', JSON.stringify(sf));
+const sd = await get(`api/sancionesv2/sanciones_comite.php?${qs}&fecha_comite=${(sf.fechas || [])[0]}`);
+console.log('SANC', JSON.stringify(strip(sd)).slice(0, 4000));
