@@ -2116,6 +2116,7 @@ const IC = {
   table: '<svg viewBox="0 0 24 24" class="ic"><path d="M7 4h10v3.5a5 5 0 0 1-10 0z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 5.5H4.5v1.2A3 3 0 0 0 7.3 9.6M17 5.5h2.5v1.2a3 3 0 0 1-2.8 2.9M12 12.5v3.5M8.5 20h7M9.5 20l.6-4h3.8l.6 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   cal: '<svg viewBox="0 0 24 24" class="ic"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="7" y="13" width="3" height="3" rx=".6" fill="currentColor"/></svg>',
   home: '<svg viewBox="0 0 24 24" class="ic"><path d="M3.5 11.2L12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9.8V20h4.5v-5.5h3V20H18V9.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>',
+  back: '<svg viewBox="0 0 24 24" class="ic"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   pin: '<svg viewBox="0 0 24 24" class="ic"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor"/></svg>',
   plane: '<svg viewBox="0 0 24 24" class="ic"><path d="M21.5 4.1c-.7-.7-1.9-.6-2.6.1l-3.6 3.6L6.6 5.3 4.7 7.2l7 3.9-3.4 3.4-2.9-.4-1.5 1.5 3.4 1.6 1.6 3.4 1.5-1.5-.4-2.9 3.4-3.4 3.9 7 1.9-1.9-2.5-8.7 3.6-3.6c.7-.7.8-1.9.1-2.6z" fill="currentColor"/></svg>',
   star: '<svg viewBox="0 0 24 24" class="ic"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></svg>',
@@ -2131,7 +2132,9 @@ function render() {
   const m = cur();
   // el «APOLO vs RIVAL» solo en la pestaña Partido; en las demás, solo el nombre de la pestaña
   const home = S.ui.tab === 'match' && (S.ui.home || !m || fedOnly());
-  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: (S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}</header>`;
+  const sub = S.ui.tab === 'clas' && FFCV_SNAP && (S.ui.acta || S.ui.clasTeam);
+  const subT = !sub ? '' : S.ui.acta ? (() => { const g = gameOf(S.ui.acta), a = ACTAS[S.ui.acta]; const j = g ? g.j : a && a.j; return j ? 'Jornada ' + j : 'Partido'; })() : 'Equipo';
+  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : sub ? `<header class="top"><button class="homebtn" data-act="${S.ui.acta ? 'actaBack' : 'clasBack'}" aria-label="Volver">${IC.back}</button><div class="matchup"><span class="us">${esc(subT)}</span></div>${calBtn()}</header>` : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: (S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}</header>`;
   app.innerHTML = head + `<main id="main">${home ? homeView() : S.ui.tab === 'match' ? matchView(m) : S.ui.tab === 'stats' ? statsView() : S.ui.tab === 'cal' ? calView() : S.ui.tab === 'clas' ? clasView() : settingsView()}</main>` + navbar();
   window.scrollTo(0, y);
   // en las filas deslizables de botones, el elegido queda en el centro (al repintar se perdía la posición)
@@ -2323,7 +2326,7 @@ function hPitch(a) {
 const POS_GROUP = p => p === 'P' ? 0 : (DEPTH[p] || 3) <= 1 ? 1 : (DEPTH[p] || 3) >= 5 ? 3 : 2;
 function actaView(c) {
   const a = ACTAS[c];
-  const back = '<button class="link back" data-act="actaBack">‹ Resultados</button>';
+  const back = '';
   if (!a || a === 'loading') { if (!a) loadActa(c); return `<section class="pad">${back}<div class="card"><p class="muted">${ballSpin()} Cargando el acta…</p></div></section>`; }
   const g = gameOf(c);
   if (g && !g.sc && !(a && typeof a === 'object' && a.susp)) return preView(g, typeof a === 'object' ? a : null, back);
@@ -2650,7 +2653,7 @@ function clasTeamView(cod) {
   const rows = fx.map(x => x.rest
     ? `<div class="hrow rest"><span class="cj">J${x.j}</span><span class="crest none"><b>—</b></span><span class="hname">Descanso<small class="cap1">${dayName(x.d)}</small></span></div>`
     : `<button class="hrow ${x.r} ${next && x === next ? 'next' : ''}" data-act="clasTeam" data-v="${esc(x.oppCod)}"><span class="cj">J${x.j}</span>${crestHtml(x.opp)}<span class="hname">${esc(title(x.opp))}<small><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i><span class="cap1">${dayName(x.d)}</span>${!x.r && x.hora ? ` · ${esc(x.hora)}` : ''}</small></span>${x.r ? `<b class="cres">${x.home ? `${x.gf}-${x.ga}` : `${x.ga}-${x.gf}`}</b>` : ''}</button>`).join('');
-  return `<section class="pad"><button class="link back" data-act="clasBack">‹ ${(S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación'}</button>
+  return `<section class="pad">
     <div class="card teamhead"><div class="herorow">${crestHtml(name, 'big')}<div><b>${esc(title(name))}</b><span class="herometa">${t.pos ? `${t.pos}º · ${t.pts} puntos` : ''}${cod === ourCod() ? ' · tu equipo' : ''}</span></div></div>
       <div class="tiles"><div class="tile"><small>PJ</small><b>${t.pj ?? 0}</b></div><div class="tile"><small>V-E-D</small><b>${t.g ?? 0}-${t.e ?? 0}-${t.p ?? 0}</b></div><div class="tile"><small>Goles</small><b>${t.gf ?? 0}-${t.gc ?? 0}</b></div></div>
       ${t.form && t.form.length ? `<div class="sumline"><span class="muted small">Últimos 5</span>${t.form.map(formPill).join('')}<span class="sp"></span>${esTop ? `<span class="muted small">Sistema <b>${esc(esTop[0])}</b></span>` : ''}</div>` : ''}</div>
