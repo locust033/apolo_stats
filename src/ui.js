@@ -800,8 +800,8 @@ function render() {
   // el «APOLO vs RIVAL» solo en la pestaña Partido; en las demás, solo el nombre de la pestaña
   const home = S.ui.tab === 'match' && (S.ui.home || !m || fedOnly());
   const sub = S.ui.tab === 'clas' && FFCV_SNAP && (S.ui.acta || S.ui.clasTeam);
-  const subT = !sub ? '' : S.ui.acta ? (() => { const g = gameOf(S.ui.acta), a = ACTAS[S.ui.acta]; const j = g ? g.j : a && a.j; return j ? 'Jornada ' + j : 'Partido'; })() : 'Equipo';
-  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : sub ? `<header class="top"><button class="homebtn" data-act="${S.ui.acta ? 'actaBack' : 'clasBack'}" aria-label="Volver">${IC.back}</button><div class="matchup"><span class="us">${esc(subT)}</span></div>${calBtn()}</header>` : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: (S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}</header>`;
+  const clasT = (S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación';
+  const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : sub ? `<header class="top"><button class="homebtn" data-act="navBack" aria-label="Volver atrás">${IC.back}</button><button class="matchup tappick" data-act="navHome" aria-label="Ir a ${clasT}"><span class="us">${clasT}</span></button>${calBtn()}</header>` : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: (S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}</header>`;
   app.innerHTML = head + `<main id="main">${home ? homeView() : S.ui.tab === 'match' ? matchView(m) : S.ui.tab === 'stats' ? statsView() : S.ui.tab === 'cal' ? calView() : S.ui.tab === 'clas' ? clasView() : settingsView()}</main>` + navbar();
   window.scrollTo(0, y);
   // en las filas deslizables de botones, el elegido queda en el centro (al repintar se perdía la posición)
@@ -1146,6 +1146,7 @@ async function ghCheck(tok) {
   const r = await fetch(`${GH_API}/actions/workflows/avisos.yml`, { headers: ghHead(tok), cache: 'no-store' }).catch(() => null);
   return !!(r && r.ok);
 }
+function navPush() { const st = S.ui.nav = S.ui.nav || []; st.push({ a: S.ui.acta || null, t: S.ui.clasTeam || null, y: window.scrollY }); if (st.length > 20) st.shift(); }
 // ===== PARTIDOS SIN JUGAR O SUSPENDIDOS: información, campo, bajas y alineaciones probables =====
 // Partido de la jornada a partir de su acta: [jugado] de M, [por jugar o suspendido] de F
 function gameOf(c) {
@@ -2514,16 +2515,18 @@ const ACT = {
   noop() {},
   calToggle() { if (S.ui.tab === 'cal') S.ui.tab = S.ui.prevTab || 'match'; else { if (S.ui.tab !== 'cal') S.ui.prevTab = S.ui.tab; S.ui.tab = 'cal'; S.ui.calMonth = calStartMonth(); } persist(); render(); window.scrollTo(0, 0); },
   clasToggle() { if (S.ui.tab === 'clas') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = null; } persist(); render(); window.scrollTo(0, 0); },
-  actaOpen(el) { S.ui.acta = el.dataset.v; S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
-  actaBack() { S.ui.acta = null; persist(); render(); window.scrollTo(0, 0); },
+  actaOpen(el) { navPush(); S.ui.acta = el.dataset.v; S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
+  actaBack() { ACT.navBack(); },
+  navBack() { const st = S.ui.nav || []; const p = st.pop() || { a: null, t: null, y: 0 }; S.ui.nav = st; S.ui.acta = p.a; S.ui.clasTeam = p.t; persist(); render(); window.scrollTo(0, p.y || 0); },
+  navHome() { S.ui.nav = []; S.ui.acta = null; S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
   fplayer(el) { openSheet({ type: 'fplayer', a: el.dataset.a, s: el.dataset.s, p: el.dataset.p, season: !!el.dataset.season }); },
   fplayerFull(el) { const key = el.dataset.key; closeSheet(); S.ui.tab = 'stats'; S.ui.stab = 'jugadoras'; persist(); render(); window.scrollTo(0, 0); openSheet({ type: 'pdetail', key }); },
   clasView(el) { S.ui.clasView = el.dataset.v; persist(); render(); },
   resJ(el) { S.ui.resJ = +el.dataset.v; persist(); render(); },
   clasMode(el) { S.ui.clasMode = el.dataset.v; persist(); render(); },
   clasSort(el) { const k = el.dataset.k; if (S.ui.clasSort === k) S.ui.clasDir = -(S.ui.clasDir || 1); else { S.ui.clasSort = k; S.ui.clasDir = 1; } persist(); render(); },
-  clasTeam(el) { if (!el.dataset.v) return; S.ui.acta = null; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); window.scrollTo(0, 0); },
-  clasBack() { S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
+  clasTeam(el) { if (!el.dataset.v) return; if (S.ui.tab === 'clas') navPush(); else S.ui.nav = []; S.ui.acta = null; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); window.scrollTo(0, 0); },
+  clasBack() { ACT.navBack(); },
   goHome() {
     const go = () => { S.ui.home = true; S.ui.stepsOpen = false; UI.sync = null; persist(); render(); window.scrollTo(0, 0); };
     const m = cur(); if (!m || !m.dirty) return go();
@@ -2533,7 +2536,7 @@ const ACT = {
   startView(el) { S.settings.startView = el.dataset.v; persist(); render(); },
   calPickMonth() { openSheet({ type: 'calmonth' }); },
   calSetMonth(el) { S.ui.calMonth = el.dataset.v; UI.sheet = null; persist(); renderSheet(); render(); },
-  calRival(el) { UI.sheet = null; renderSheet(); S.ui.tab = 'clas'; S.ui.clasTeam = el.dataset.v; persist(); render(); window.scrollTo(0, 0); },
+  calRival(el) { UI.sheet = null; renderSheet(); S.ui.nav = []; S.ui.tab = 'clas'; S.ui.clasTeam = el.dataset.v; persist(); render(); window.scrollTo(0, 0); },
   fedSort(el) { const k = el.dataset.k; if (S.ui.fedSort === k) S.ui.fedDir = -(S.ui.fedDir || 1); else { S.ui.fedSort = k; S.ui.fedDir = 1; } persist(); render(); },
   fedConnect() { UI.addT = { q: '', sel: S.settings.ffcv, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer', convert: sid() }; render(); window.scrollTo(0, 0); },
   calDay(el) { openSheet({ type: 'calday', n: +el.dataset.n }); },
@@ -2550,7 +2553,7 @@ const ACT = {
   ghEdit() { UI.ghEdit = true; UI.ghMsg = ''; render(); },
   ghCancel() { UI.ghEdit = false; UI.ghMsg = ''; render(); },
   calMove(el) { const [y, mo] = (S.ui.calMonth || calStartMonth()).split('-').map(Number); const d = new Date(y, mo - 1 + (+el.dataset.v), 1); S.ui.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; persist(); render(); },
-  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') { S.ui.clasTeam = null; S.ui.acta = null; } S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
+  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') { S.ui.clasTeam = null; S.ui.acta = null; S.ui.nav = []; } S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
   step(el) { S.ui.step = el.dataset.v; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
   stepGo(el) { const i = STEPS.findIndex(([k]) => k === S.ui.step) + +el.dataset.v; if (i < 0 || i >= STEPS.length) return; S.ui.step = STEPS[i][0]; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
   stepsToggle() { S.ui.stepsOpen = !S.ui.stepsOpen; persist(); render(); },
