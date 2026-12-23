@@ -1001,7 +1001,7 @@ function actaView(c) {
   const evs = [];
   for (const s of ['l', 'v']) {
     for (const g of a[s].goals) evs.push({ s, m: g[0], html: `<i class="evi">${IC.ball}</i><b>${nm(g[1])}</b>${g[2] === '101' ? ' <small>(pen.)</small>' : g[2] === '102' ? ' <small>(p.p.)</small>' : ''}` });
-    for (const k of a[s].cards) evs.push({ s, m: k[0], html: `<i class="evi">${IC.card(k[2])}</i><b>${nm(k[1])}</b>${k[2] === 'YY' ? ' <small>(doble amarilla, expulsada)</small>' : k[2] === 'R' ? ' <small>(roja)</small>' : ''}` });
+    for (const k of a[s].cards) evs.push({ s, m: k[0], html: `<i class="evi">${IC.card(k[2])}</i><b>${nm(k[1])}</b>${k[2] === 'R' ? ' <small>(roja)</small>' : ''}` });
     for (const x of a[s].subs || []) { const v = Object.entries(x); const min = +(v.find(([k]) => /minuto/.test(k)) || [])[1] || 0; const inn = (v.find(([k]) => /entra/.test(k) && /nombre/.test(k)) || [])[1]; const out = (v.find(([k]) => /sale/.test(k) && /nombre/.test(k)) || [])[1]; if (inn || out) evs.push({ s, m: min, html: `<i class="evi sub">⇄</i><b>${nm(inn || '')}</b>${out ? ` <small>por ${nm(out)}</small>` : ''}` }); }
   }
   evs.sort((x, y) => x.m - y.m);
