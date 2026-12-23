@@ -36,11 +36,15 @@ function writeActa(p, f) {
     add('Entrenador/a', f[L ? 'entrenador_local' : 'entrenador_visitante']); add('2º entrenador/a', f[L ? 'entrenador2_local' : 'entrenador2_visitante']);
     add('Delegado/a', f[L ? 'delegadolocal' : 'delegado_visitante']); add('Técnico/a', f[`otros_tecnicos_${s}`]);
     const goals = (f[`goles_equipo_${s}`] || []).map(g => [+g.minuto || 0, String(g.nombre_jugador || '').trim(), String(g.tipo_gol || '100'), String(g.codjugador || '')]);
-    const cards = (f[`tarjetas_equipo_${s}`] || []).map(c => [+c.minuto || 0, String(c.nombre_jugador || '').trim(), String(c.codigo_tipo_amonestacion) === '100' ? (String(c.segunda_amarilla) === '1' ? 'YY' : 'Y') : 'R', String(c.codjugador || '')]);
+    const yc = {};
+    const cards = (f[`tarjetas_equipo_${s}`] || []).map(c => { const cod = String(c.codjugador || ''); const y = String(c.codigo_tipo_amonestacion) === '100';
+      const t = y ? ((String(c.segunda_amarilla) === '1' || (yc[cod] = (yc[cod] || 0) + 1) > 1) ? 'YY' : 'Y') : 'R';
+      return [+c.minuto || 0, String(c.nombre_jugador || '').trim(), t, cod]; });
     const subs = (f[`sustituciones_equipo_${s}`] || []).map(x => Object.fromEntries(Object.entries(x).filter(([k, v]) => !/foto/.test(k) && !String(v).startsWith('data:'))));
     return { cod: String(f[`codigo_equipo_${s}`] || (L ? p.cod_equipo_local : p.cod_equipo_visitante)), name: String(f[`equipo_${s}`] || (L ? p.local : p.visitante)).trim(), esq: String(f[`esquema_${s}`] || ''), g: f[`goles_${s}`], pl, staff, goals, cards, subs };
   };
-  const a = { c: String(p.codacta), j: p.j, fecha: f.fecha || p.fecha, hora: f.hora || '', campo: String(f.campo || '').trim(),
+  const a = { c: String(p.codacta), j: p.j, fecha: f.fecha || p.fecha, hora: f.hora || '', campo: String(f.campo || '').trim(), cc: String(f.codigo_campo || ''),
+    st: String(p.estado || ''), susp: String(f.suspendido) === '1' || String(p.estado) === '3' ? 1 : 0, motivo: String(p.motivo_estado || '').trim(), jugado: played(p) ? 1 : 0,
     arb: (f.arbitros_partido || []).map(x => [String(x.tipo_arbitro || ''), String(x.nombre_arbitro || '').trim()]), l: side('local'), v: side('visitante') };
   const file = `data/ffcv/actas/${a.c}.json`, txt = JSON.stringify(a);
   if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === txt) return;
@@ -69,6 +73,7 @@ async function crest(cod, url) {
 }
 const MAX_AGE_H = 6;
 const FORCE = process.env.FORCE === '1';
+const FORCE_TEAM = String(process.env.FORCE_TEAM || '').trim();
 const played = p => /\d+\s*-\s*\d+/.test(p.resultado || '') && String(p.estado) !== '0';
 const ddmmyyyy = s => String(s || '').replace(/-/g, '/');
 
@@ -91,13 +96,16 @@ async function build({ t: T, c: C, g: G, team: APOLO }) {
   for (const p of done) rows.push(['M', p.j, p.fecha, String(p.cod_equipo_local), String(p.cod_equipo_visitante), p.local, p.visitante, p.resultado.replace(/\s*-\s*/, ' - '), String(p.codacta || '')]);
   // calendario del Apolo (todas las jornadas, jugadas o no)
   for (const p of all.filter(p => String(p.cod_equipo_local) === APOLO || String(p.cod_equipo_visitante) === APOLO).sort((a, b) => a.j - b.j))
-    rows.push(['K', p.j, p.fecha, p.hora || '', p.local, p.visitante, (p.campo || '').trim(), String(p.codacta || '')]);
+    rows.push(['K', p.j, p.fecha, p.hora || '', p.local, p.visitante, (p.campo || '').trim(), String(p.codacta || ''), String(p.estado || '')]);
 
   // partidos por jugar de todos los equipos (para el calendario de cada equipo en la clasificación)
   for (const p of all.filter(p => !played(p)).sort((a, b) => a.j - b.j))
-    rows.push(['F', p.j, p.fecha || '', p.hora || '', String(p.cod_equipo_local || ''), String(p.cod_equipo_visitante || ''), p.local || '', p.visitante || '', (p.campo || '').trim()]);
+    rows.push(['F', p.j, p.fecha || '', p.hora || '', String(p.cod_equipo_local || ''), String(p.cod_equipo_visitante || ''), p.local || '', p.visitante || '', (p.campo || '').trim(), String(p.codacta || ''), String(p.estado || ''), String(p.motivo_estado || '').trim()]);
   // fichas de los partidos jugados: jugadoras, goles, tarjetas y sistema
   const fichas = await pool(done.sort((a, b) => a.j - b.j), 4, async p => ({ p, f: await get(`api/partidos/ficha_partido_ajax.php?cod_partido=${p.codacta}`) }));
+  const nextJ = Math.min(...all.filter(p => !played(p) && String(p.estado) !== '3').map(p => p.j), 99);
+  const extra = all.filter(p => !played(p) && p.codacta && (String(p.estado) === '3' || p.j <= nextJ + 1));
+  const fichas2 = await pool(extra, 4, async p => ({ p, f: await get(`api/partidos/ficha_partido_ajax.php?cod_partido=${p.codacta}`).catch(() => null) }));
   const teams = new Map(); // cod -> {name, es:[], pl: Map}
   const team = (cod, name) => { cod = String(cod); if (!teams.has(cod)) teams.set(cod, { name, es: [], pl: new Map(), staff: [] }); return teams.get(cod); };
   for (const { p, f } of fichas) {
@@ -121,12 +129,21 @@ async function build({ t: T, c: C, g: G, team: APOLO }) {
     for (const side of ['local', 'visitante']) {
       for (const g of f[`goles_equipo_${side}`] || []) { const x = find(g.codjugador); if (!x) continue; const tg = String(g.tipo_gol);
         if (tg === '102') x.og++; else { x.g++; if (tg === '101') x.pen++; } }
+      const yc = {};
       for (const c of f[`tarjetas_equipo_${side}`] || []) { const x = find(c.codjugador); if (!x) continue;
-        if (String(c.codigo_tipo_amonestacion) === '100') { x.y++; if (String(c.segunda_amarilla) === '1') x.r++; } else x.r++; }
+        if (String(c.codigo_tipo_amonestacion) === '100') { x.y++; if (String(c.segunda_amarilla) === '1' || (yc[c.codjugador] = (yc[c.codjugador] || 0) + 1) > 1) x.r++; } else x.r++; }
     }
   }
   // actas de los partidos jugados (para la ficha de partido de la app): data/ffcv/actas/<codacta>.json
-  for (const { p, f } of fichas) { try { writeActa(p, f); } catch (e) { console.log('Acta', p.codacta, e.message); } }
+  for (const { p, f } of [...fichas, ...fichas2]) { if (f) try { writeActa(p, f); } catch (e) { console.log('Acta', p.codacta, e.message); } }
+  // campos (dirección y coordenadas para «Cómo llegar»): data/ffcv/campos.json, se piden una vez al mes
+  const byName = new Map(); for (const { p, f } of [...fichas, ...fichas2]) if (f && f.codigo_campo) { byName.set(String(f.campo || '').trim(), String(f.codigo_campo)); byName.set(String(p.campo || '').trim(), String(f.codigo_campo)); }
+  const CF = 'data/ffcv/campos.json'; let campos = {}; try { campos = JSON.parse(fs.readFileSync(CF, 'utf8')); } catch (e) {}
+  const want = [...new Set(byName.values())].filter(cc => !campos[cc] || Date.now() - Date.parse(campos[cc].at || 0) > 30 * 864e5);
+  await pool(want, 3, async cc => { try { const d = await get(`api/instalaciones/datos_campo.php?codcampo=${cc}`);
+    campos[cc] = { n: String(d.nombre_campo || '').trim(), dir: String(d.direccion || '').trim(), loc: String(d.localidad || '').trim(), cp: String(d.codigo_postal || '').trim(), lat: String(d.latitud || ''), lng: String(d.longitud || ''), at: new Date().toISOString() }; } catch (e) { console.log('Campo', cc, e.message); } });
+  if (want.length) fs.writeFileSync(CF, JSON.stringify(campos));
+  for (const [name, cc] of byName) { const c = campos[cc]; if (name && c) rows.push(['G', name, c.dir, c.loc, c.cp, c.lat, c.lng]); }
   // equipaciones de cada equipo (colores de camiseta: 1ª y 2ª)
   const kits = await pool((clas.clasificacion || []).map(c => String(c.codequipo)), 3, async cod => ({ cod, r: await get(`api/equipos/ver_equipo.php?codequipo=${cod}`).catch(() => null) }));
   for (const { cod, r } of kits) if (r) { const k = kitColors(r); rows.push(['Q', cod, k[0][0] || '', k[0][1] || '', k[1][0] || '', k[1][1] || '', String((r.equipaciones || [])[0]?.camiseta || '').trim(), String((r.equipaciones || [])[1]?.camiseta || '').trim()]); }
@@ -141,13 +158,13 @@ async function build({ t: T, c: C, g: G, team: APOLO }) {
   for (const fecha of sf.fechas || []) {
     const sd = await get(`api/sancionesv2/sanciones_comite.php?${qs}&fecha_comite=${fecha}`);
     for (const d of sd.data || []) for (const g of d.grupos || []) for (const s of g.jugadores_sancionados || [])
-      rows.push(['S', fecha, String(g.jornada || ''), String(s.codigo_equipo), String(s.nombre || '').trim(), String(s.tipo_motivo || '').trim(), String(s.motivo_sancion || '').trim(), +s.partidos_sancion || 0]);
+      rows.push(['S', fecha, String(g.jornada || ''), String(s.codigo_equipo), String(s.nombre || '').trim(), String(s.tipo_motivo || '').trim(), String(s.motivo_sancion || '').trim(), +s.partidos_sancion || 0, String(s.cod_licencia || '')]);
   }
   return { rows, summary: `${(clas.clasificacion || []).length} equipos, ${done.length} partidos jugados, jornada ${lastJ}` };
 }
 
 function fileAge(team) { try { const j = JSON.parse(fs.readFileSync(`data/ffcv/${team}.json`, 'utf8')); return j.at || ''; } catch (e) { return ''; } }
-const needs = (at, req) => FORCE || !at || (Date.now() - Date.parse(at)) / 3600e3 >= MAX_AGE_H || (req && Date.parse(req) > Date.parse(at));
+const needs = (at, req, team) => FORCE || (FORCE_TEAM && (FORCE_TEAM === team || FORCE_TEAM === 'all')) || !at || (Date.now() - Date.parse(at)) / 3600e3 >= MAX_AGE_H || (req && Date.parse(req) > Date.parse(at));
 
 async function main() {
   if (!configured()) { console.log('Falta el secreto GOOGLE_SA.'); return; }
@@ -158,7 +175,7 @@ async function main() {
   for (const cfg of teams) {
     const fat = fileAge(cfg.team);
     const req = [key('ffcv_sync:' + cfg.team), key('ffcv_sync')].filter(Boolean).sort().pop();
-    if (!needs(fat, req)) { console.log(`${cfg.name || cfg.team} al día.`); continue; }
+    if (!needs(fat, req, cfg.team)) { console.log(`${cfg.name || cfg.team} al día.`); continue; }
     try {
       const { rows, summary } = await build({ t: cfg.t || '22', c: cfg.c, g: cfg.g, team: cfg.team });
       fs.mkdirSync('data/ffcv', { recursive: true });

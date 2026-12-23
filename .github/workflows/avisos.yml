@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+    inputs:
+      team: { description: 'Equipo a actualizar ya (código de la federación, o all)', required: false, default: '' }
   push:
     branches: [main]
     paths: ['avisos/**', '.github/workflows/avisos.yml']
@@ -30,6 +32,7 @@ jobs:
         run: node avisos/ffcv.mjs
         continue-on-error: true
         env:
+          FORCE_TEAM: ${{ inputs.team }}
           GOOGLE_SA: ${{ secrets.GOOGLE_SA }}
           SHEET_ID: 115JBmwTorpoUj9YwHPhcnxXSuiptudySyMDFVE_tE2w
       - name: Catálogo de la federación
