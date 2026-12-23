@@ -1,21 +1,19 @@
-// Diagnóstico temporal: imprime datos crudos de la federación
-import { get } from './ffcvhttp.mjs';
-const strip = o => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'string' && (v.startsWith('data:') || v.length > 400)) ? v.slice(0, 60) + '…' : v));
-const T = '22', C = '905431652', G = '905431654', qs = `cod_temporada=${T}&cod_competicion=${C}&cod_grupo=${G}`;
-const jf = await get(`api/filtros/jornadas_fetch.php?cod_grupo=${G}`);
-const j9 = (jf.jornadas || []).map(j => +j.codjornada).sort((a, b) => a - b)[8];
-const r = await get(`api/partidos/resultados_por_grupo_jornada_data.php?${qs}&cod_jornada=${j9}`);
-console.log('KEYS-RES', Object.keys(r));
-for (const p of r.partidos || []) console.log('PARTIDO', JSON.stringify(strip(p)));
-const tor = (r.partidos || []).find(p => /Enguera/.test(p.visitante)) || {};
-const f = await get(`api/partidos/ficha_partido_ajax.php?cod_partido=${tor.codacta}`);
-console.log('FICHA-SUSP-KEYS', Object.keys(f).join(','));
-const pick = o => Object.fromEntries(Object.entries(o).filter(([k]) => !/jugadores|foto|sustituciones|escudo/.test(k)));
-console.log('FICHA-SUSP', JSON.stringify(strip(pick(f))));
-const f2 = await get(`api/partidos/ficha_partido_ajax.php?cod_partido=26527355`);
-console.log('FICHA-NEXT', JSON.stringify(strip(pick(f2))));
-console.log('FICHA-NEXT-JUG', (f2.jugadores_equipo_local || []).length, (f2.jugadores_equipo_visitante || []).length);
-const sf = await get(`api/filtros/sanciones_fechas_fetch.php?${qs}`);
-console.log('SANC-FECHAS', JSON.stringify(sf));
-const sd = await get(`api/sancionesv2/sanciones_comite.php?${qs}&fecha_comite=${(sf.fechas || [])[0]}`);
-console.log('SANC', JSON.stringify(strip(sd)).slice(0, 4000));
+// Diagnóstico temporal: buscar la dirección del campo
+import { get, HEADERS } from './ffcvhttp.mjs';
+const H = { ...HEADERS, Accept: 'text/html,*/*' };
+const page = await (await fetch('https://ffcv.es/competiciones/?view=partido&cod_partido=26527347', { headers: H })).text();
+console.log('PAGE', page.length);
+const srcs = [...page.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]);
+console.log('SCRIPTS', srcs.join(' '));
+const apis = new Set();
+for (const s of srcs) {
+  const u = s.startsWith('http') ? s : new URL(s, 'https://ffcv.es/competiciones/').href;
+  if (!/ffcv\.es/.test(u)) continue;
+  try { const t = await (await fetch(u, { headers: H })).text(); for (const m of t.matchAll(/[\w\/.-]*api\/[\w\/.-]+\.php[^'"`\s]*/g)) apis.add(m[0]); for (const m of t.matchAll(/.{0,120}(maps|direcci|latitud|lat\b|coord).{0,120}/gi)) console.log('HINT', u.split('/').pop(), m[0].replace(/\s+/g, ' ')); } catch (e) { console.log('ERR', u, e.message); }
+}
+for (const m of page.matchAll(/[\w\/.-]*api\/[\w\/.-]+\.php[^'"`\s]*/g)) apis.add(m[0]);
+for (const m of page.matchAll(/.{0,120}(maps|direcci|latitud|coord).{0,120}/gi)) console.log('HINTP', m[0].replace(/\s+/g, ' '));
+console.log('APIS', [...apis].join('\n'));
+for (const p of ['api/campos/ver_campo.php?codigo_campo=4985', 'api/campos/campo.php?codigo_campo=4985', 'api/partidos/campo_partido.php?cod_partido=26527347', 'api/campos/ficha_campo.php?cod_campo=4985', 'api/campos/ver_campo.php?cod_campo=4985']) {
+  try { const r = await get(p, 1); console.log('TRY', p, JSON.stringify(r).slice(0, 800)); } catch (e) { console.log('TRY', p, e.message); }
+}
