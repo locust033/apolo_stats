@@ -973,7 +973,7 @@ function hPitch(a) {
   const toks = (s, kit, mirror) => {
     const { gk, lines } = lineup(a[s]); const E = ev(s); const k = lines.length; let html = '';
     const put = (p, x, y) => { const e = E[p[6]] || {}; const X = mirror ? 100 - x : x;
-      html += `<button class="hshirt" style="left:${X}%;top:${y}%" data-act="fplayer" data-a="${esc(a.c)}" data-s="${s}" data-p="${esc(p[6])}" aria-label="${esc(p[0])} ${esc(nameFmt(p[1]))}">${shirtSvg(kit, p[0], p[3])}${e.g ? `<i class="hev g">${IC.ball}${e.g > 1 ? e.g : ''}</i>` : ''}${e.c ? `<i class="hev c ${e.c}"></i>` : ''}</button>`; };
+      html += `<button class="hshirt" style="left:${X}%;top:${y}%" data-act="fplayer" data-a="${esc(p[7] || a.c)}" data-s="${p[8] || s}" data-p="${esc(p[6])}" ${p[7] ? 'data-season="1"' : ''}" aria-label="${esc(p[0])} ${esc(nameFmt(p[1]))}">${shirtSvg(kit, p[0], p[3])}${e.g ? `<i class="hev g">${IC.ball}${e.g > 1 ? e.g : ''}</i>` : ''}${e.c ? `<i class="hev c ${e.c}"></i>` : ''}</button>`; };
     if (gk) put(gk, 5.5, 50);
     lines.forEach((l, i) => { const x = k > 1 ? 17 + i * (27 / (k - 1)) : 28; const n = l.length; const span = Math.min(78, (n - 1) * 24);
       l.forEach((p, j) => put(p, x, n > 1 ? 50 - span / 2 + j * span / (n - 1) : 50)); });
@@ -997,12 +997,13 @@ function actaView(c) {
   if (a === 'err') return `<section class="pad">${back}<div class="card"><p class="muted">El acta de este partido todavía no está descargada. Llega con la próxima actualización de la federación.</p></div></section>`;
   const us = ourCod(); const d = dmy(str(a.fecha).replace(/-/g, '/'));
   const nm = n => esc(nameFmt(n));
+  const pb = (s, cod, name) => { const T = a[s]; const p = T.pl.find(x => (cod && x[6] === cod) || (!cod && noacc(up(x[1])) === noacc(up(name)))); return p ? `<b class="plink" data-act="fplayer" data-a="${esc(a.c)}" data-s="${s}" data-p="${esc(p[6])}">${nm(name)}</b>` : `<b>${nm(name)}</b>`; };
   // goles y tarjetas en orden de minuto
   const evs = [];
   for (const s of ['l', 'v']) {
-    for (const g of a[s].goals) evs.push({ s, m: g[0], html: `<i class="evi">${IC.ball}</i><b>${nm(g[1])}</b>${g[2] === '101' ? ' <small>(pen.)</small>' : g[2] === '102' ? ' <small>(p.p.)</small>' : ''}` });
-    for (const k of a[s].cards) evs.push({ s, m: k[0], html: `<i class="evi">${IC.card(k[2])}</i><b>${nm(k[1])}</b>${k[2] === 'R' ? ' <small>(roja)</small>' : ''}` });
-    for (const x of a[s].subs || []) { const v = Object.entries(x); const min = +(v.find(([k]) => /minuto/.test(k)) || [])[1] || 0; const inn = (v.find(([k]) => /entra/.test(k) && /nombre/.test(k)) || [])[1]; const out = (v.find(([k]) => /sale/.test(k) && /nombre/.test(k)) || [])[1]; if (inn || out) evs.push({ s, m: min, html: `<i class="evi sub">⇄</i><b>${nm(inn || '')}</b>${out ? ` <small>por ${nm(out)}</small>` : ''}` }); }
+    for (const g of a[s].goals) evs.push({ s, m: g[0], html: `<i class="evi">${IC.ball}</i>${pb(s, g[3], g[1])}${g[2] === '101' ? ' <small>(pen.)</small>' : g[2] === '102' ? ' <small>(p.p.)</small>' : ''}` });
+    for (const k of a[s].cards) evs.push({ s, m: k[0], html: `<i class="evi">${IC.card(k[2])}</i>${pb(s, k[3], k[1])}${k[2] === 'R' ? ' <small>(roja)</small>' : ''}` });
+    for (const x of a[s].subs || []) { const v = Object.entries(x); const min = +(v.find(([k]) => /minuto/.test(k)) || [])[1] || 0; const inn = (v.find(([k]) => /entra/.test(k) && /nombre/.test(k)) || [])[1]; const out = (v.find(([k]) => /sale/.test(k) && /nombre/.test(k)) || [])[1]; if (inn || out) evs.push({ s, m: min, html: `<i class="evi sub">⇄</i>${pb(s, '', inn || '')}${out ? ` <small>por ${nm(out)}</small>` : ''}` }); }
   }
   evs.sort((x, y) => x.m - y.m);
   const timeline = evs.length ? evs.map(e => `<div class="evrow ${e.s}"><div>${e.s === 'l' ? e.html : ''}</div><span class="evm">${e.m ? e.m + "'" : '—'}</span><div>${e.s === 'v' ? e.html : ''}</div></div>`).join('') : '<p class="muted small">Sin goles ni tarjetas en el acta.</p>';
@@ -1048,8 +1049,8 @@ function renderFPlayer(root, s) {
     if (q) full = `<button class="btn primary wide" data-act="fplayerFull" data-key="${esc(q.key)}">Ver sus estadísticas completas</button>`;
   }
   const body = `<div class="fphead"><span class="disc">${esc(p[0])}</span><div><b>${esc(nameFmt(p[1]))}</b>${p[3] ? ' <i class="cap inl">C</i>' : ''}<small>${esc(title(T.name))}${p[5] ? ' · ' + esc(p[5]) : ''}</small></div></div>
-    <div class="eyebrow">En este partido</div>
-    <p class="small">${p[2] ? 'Titular' : 'Suplente'}${p[3] ? ', capitana' : ''}${gs.length ? ` · ${gs.length} gol${gs.length > 1 ? 'es' : ''} (${gs.map(g => g[0] + "'" + (g[2] === '101' ? ' pen.' : '')).join(', ')})` : ''}${cs.length ? ` · ${cs.map(k => (k[2] === 'Y' ? 'amarilla' : k[2] === 'YY' ? 'segunda amarilla (expulsada)' : 'roja') + ' ' + k[0] + "'").join(', ')}` : ''}</p>
+    ${s.season ? '' : `<div class="eyebrow">En este partido</div>
+    <p class="small">${p[2] ? 'Titular' : 'Suplente'}${p[3] ? ', capitana' : ''}${gs.length ? ` · ${gs.length} gol${gs.length > 1 ? 'es' : ''} (${gs.map(g => g[0] + "'" + (g[2] === '101' ? ' pen.' : '')).join(', ')})` : ''}${cs.length ? ` · ${cs.map(k => (k[2] === 'Y' ? 'amarilla' : k[2] === 'YY' ? 'segunda amarilla (expulsada)' : 'roja') + ' ' + k[0] + "'").join(', ')}` : ''}</p>`}
     ${P ? `<div class="eyebrow">Temporada</div><div class="tiles fp"><div class="tile"><small>Convocada</small><b>${P[3]}</b></div><div class="tile"><small>Titular</small><b>${P[4]}</b></div><div class="tile"><small>Goles</small><b>${P[5]}${P[6] ? `<small> (${P[6]} p.)</small>` : ''}</b></div><div class="tile"><small>Tarjetas</small><b class="tcards">${IC.card('Y')}${P[8]}<span></span>${IC.card('R')}${P[9]}</b></div></div>${P[10] ? `<p class="small muted">Capitana en ${P[10]} partido${P[10] > 1 ? 's' : ''}.</p>` : ''}` : ''}
     ${full}`;
   root.innerHTML = `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div><div class="ph"><h3>Jugadora</h3><button class="x" data-act="close" aria-label="Cerrar">×</button></div><div class="pb">${body}</div></div>`;
@@ -1201,13 +1202,14 @@ function probable(cod, name, outLic) {
   const P = new Map(); const esq = {}; let n = 0;
   cs.forEach((c, i) => { const a = ACTAS[c]; if (!a || typeof a !== 'object') return; const T = a.l.cod === cod ? a.l : a.v.cod === cod ? a.v : null; if (!T || !T.pl.length) return;
     n++; if (T.esq) esq[T.esq] = (esq[T.esq] || 0) + 1; const w = PRE_N - i;
-    for (const p of T.pl) { const k = p[6] || p[1]; const o = P.get(k) || { p, w: 0, tit: 0, gk: 0, pos: {} };
-      if (!o.p[5] && p[5]) o.p = p; if (p[2]) { o.tit++; o.w += w; if (p[4]) o.gk++; if (p[5]) o.pos[p[5]] = (o.pos[p[5]] || 0) + 1; } P.set(k, o); } });
+    const sd = T === a.l ? 'l' : 'v';
+    for (const p of T.pl) { const k = p[6] || p[1]; const o = P.get(k) || { p, c, sd, w: 0, tit: 0, gk: 0, pos: {} };
+      if (!o.p[5] && p[5]) { o.p = p; o.c = c; o.sd = sd; } if (p[2]) { o.tit++; o.w += w; if (p[4]) o.gk++; if (p[5]) o.pos[p[5]] = (o.pos[p[5]] || 0) + 1; } P.set(k, o); } });
   const out = new Set(outLic);
   const all = [...P.values()].filter(o => o.tit && !out.has(o.p[6]) && !out.has(noacc(up(o.p[1]))));
   const gk = all.filter(o => o.gk).sort((a, b) => b.w - a.w)[0];
   const rest = all.filter(o => o !== gk).sort((a, b) => b.w - a.w || b.tit - a.tit).slice(0, gk ? 10 : 11);
-  const pick = [gk, ...rest].filter(Boolean).map(o => { const pos = Object.entries(o.pos).sort((a, b) => b[1] - a[1])[0]; return { o, row: [o.p[0], o.p[1], 1, 0, o === gk ? 1 : 0, pos ? pos[0] : '', o.p[6]] }; });
+  const pick = [gk, ...rest].filter(Boolean).map(o => { const pos = Object.entries(o.pos).sort((a, b) => b[1] - a[1])[0]; return { o, row: [o.p[0], o.p[1], 1, 0, o === gk ? 1 : 0, pos ? pos[0] : '', o.p[6], o.c, o.sd] }; });
   const e = Object.entries(esq).sort((a, b) => b[1] - a[1])[0];
   return { n, side: { cod, name, esq: e ? e[0] : '', pl: pick.map(x => x.row), goals: [], cards: [], staff: [] }, list: pick.map(x => ({ p: x.row, tit: x.o.tit })) };
 }
@@ -1218,10 +1220,10 @@ function preView(g, a, back) {
   const L = probable(g.lc, g.ln, sl.map(o => o.lic || noacc(up(o.n)))), V = probable(g.vc, g.vn, sv.map(o => o.lic || noacc(up(o.n))));
   let pitch = '';
   if (L.loading || V.loading) pitch = `<p class="muted small">${ballSpin()} Mirando sus últimos partidos…</p>`;
-  else if (L.side.pl.length || V.side.pl.length) pitch = hPitch({ c: 'pre', l: L.side, v: V.side }).replace(/data-act="fplayer"/g, 'data-act="noop"');
+  else if (L.side.pl.length || V.side.pl.length) pitch = hPitch({ c: 'pre', l: L.side, v: V.side });
   else pitch = '<p class="muted small">Todavía no hay actas para calcularlas.</p>';
   const plist = (X, nm) => X.loading || !X.list.length ? '' : `<div class="card lcard"><div class="lhead">${crestHtml(nm)}<b data-act="clasTeam" data-v="${esc(X.side.cod)}">${esc(title(nm))}</b><small>${esc(X.side.esq || '')}</small></div>
-    ${X.list.map(({ p, tit }) => `<div class="lrow"><span class="disc sm">${esc(p[0])}</span><span class="ln"><b>${esc(nameFmt(p[1]))}</b><small>${esc(p[5] || (p[4] ? 'P' : ''))}</small></span><span class="le muted small">titular ${tit}/${X.n}</span></div>`).join('')}</div>`;
+    ${X.list.map(({ p, tit }) => `<button class="lrow" data-act="fplayer" data-a="${esc(p[7])}" data-s="${p[8]}" data-p="${esc(p[6])}" data-season="1"><span class="disc sm">${esc(p[0])}</span><span class="ln"><b>${esc(nameFmt(p[1]))}</b><small>${esc(p[5] || (p[4] ? 'P' : ''))}</small></span><span class="le muted small">titular ${tit}/${X.n}</span></button>`).join('')}</div>`;
   const bajas = (list, nm) => list.length ? `<p class="small"><b>${esc(title(nm))}</b></p><ul class="slist">${list.map(sancItem).join('')}</ul>` : '';
   return `<section class="pad">${back}
     <div class="card acthead"><div class="am"><span class="cap1">${d ? ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] : 'Sin fecha'}</span> · Jornada ${esc(g.j)}</div>
@@ -2511,7 +2513,7 @@ const ACT = {
   clasToggle() { if (S.ui.tab === 'clas') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = null; } persist(); render(); window.scrollTo(0, 0); },
   actaOpen(el) { S.ui.acta = el.dataset.v; S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
   actaBack() { S.ui.acta = null; persist(); render(); window.scrollTo(0, 0); },
-  fplayer(el) { openSheet({ type: 'fplayer', a: el.dataset.a, s: el.dataset.s, p: el.dataset.p }); },
+  fplayer(el) { openSheet({ type: 'fplayer', a: el.dataset.a, s: el.dataset.s, p: el.dataset.p, season: !!el.dataset.season }); },
   fplayerFull(el) { const key = el.dataset.key; closeSheet(); S.ui.tab = 'stats'; S.ui.stab = 'jugadoras'; persist(); render(); window.scrollTo(0, 0); openSheet({ type: 'pdetail', key }); },
   clasView(el) { S.ui.clasView = el.dataset.v; persist(); render(); },
   resJ(el) { S.ui.resJ = +el.dataset.v; persist(); render(); },

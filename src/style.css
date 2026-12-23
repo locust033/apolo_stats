@@ -776,3 +776,5 @@ button.matchup.tappick:active { opacity: .6; }
 .slist li.done { opacity: .65; }
 .slist + p, .slist + .small { margin-top: 10px; }
 .score .t.us { opacity: 1; }
+
+.plink { cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
