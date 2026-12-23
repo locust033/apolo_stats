@@ -1498,7 +1498,7 @@ function parseFfcvRows(rows) {
     else if (k === 'S') s.sanc.push([str(v[0]), str(v[1]), str(v[2]), str(v[3]), str(v[4]), str(v[5]), +v[6] || 0, str(v[7])]);
     else if (k === 'T') s.teams.push({ cod: str(v[0]), name: str(v[1]), es: str(v[2]).split(',').filter(Boolean), pl: [], staff: [] });
     else if (k === 'E') { const t = s.teams.find(x => x.cod === str(v[0])); if (t) t.staff.push(str(v[1])); }
-    else if (k === 'P') { const t = s.teams.find(x => x.cod === str(v[0])); if (t) t.pl.push([str(v[1]), str(v[2]), str(v[3]), ...v.slice(4, 12).map(x => +x || 0)]); }
+    else if (k === 'P') { const t = s.teams.find(x => x.cod === str(v[0])); if (t) t.pl.push([str(v[1]), str(v[2]), str(v[3]), ...v.slice(4, 13).map(x => +x || 0)]); }
   }
   return s.clas.length ? s : null;
 }
@@ -2309,7 +2309,7 @@ function hPitch(a) {
   const toks = (s, kit, mirror) => {
     const { gk, lines } = lineup(a[s]); const E = ev(s); const k = lines.length; let html = '';
     const put = (p, x, y) => { const e = E[p[6]] || {}; const X = mirror ? 100 - x : x;
-      html += `<button class="hshirt" style="left:${X}%;top:${y}%" data-act="fplayer" data-a="${esc(p[7] || a.c)}" data-s="${p[8] || s}" data-p="${esc(p[6])}" ${p[7] ? 'data-season="1"' : ''}" aria-label="${esc(p[0])} ${esc(nameFmt(p[1]))}">${shirtSvg(kit, p[0], p[3])}${e.g ? `<i class="hev g">${IC.ball}${e.g > 1 ? e.g : ''}</i>` : ''}${e.c ? `<i class="hev c ${e.c}"></i>` : ''}</button>`; };
+      html += `<button class="hshirt" style="left:${X}%;top:${y}%" data-act="fplayer" data-a="${esc(p[7] || a.c)}" data-s="${p[8] || s}" data-p="${esc(p[6])}" ${p[7] ? 'data-season="1"' : ''} aria-label="${esc(p[0])} ${esc(nameFmt(p[1]))}">${shirtSvg(kit, p[0], p[3])}${e.g ? `<i class="hev g">${IC.ball}${e.g > 1 ? e.g : ''}</i>` : ''}${e.c ? `<i class="hev c ${e.c}"></i>` : ''}</button>`; };
     if (gk) put(gk, 5.5, 50);
     lines.forEach((l, i) => { const x = k > 1 ? 17 + i * (27 / (k - 1)) : 28; const n = l.length; const span = Math.min(78, (n - 1) * 24);
       l.forEach((p, j) => put(p, x, n > 1 ? 50 - span / 2 + j * span / (n - 1) : 50)); });
@@ -2387,7 +2387,7 @@ function renderFPlayer(root, s) {
   const body = `<div class="fphead"><span class="disc">${esc(p[0])}</span><div><b>${esc(nameFmt(p[1]))}</b>${p[3] ? ' <i class="cap inl">C</i>' : ''}<small>${esc(title(T.name))}${p[5] ? ' · ' + esc(p[5]) : ''}</small></div></div>
     ${s.season ? '' : `<div class="eyebrow">En este partido</div>
     <p class="small">${p[2] ? 'Titular' : 'Suplente'}${p[3] ? ', capitana' : ''}${gs.length ? ` · ${gs.length} gol${gs.length > 1 ? 'es' : ''} (${gs.map(g => g[0] + "'" + (g[2] === '101' ? ' pen.' : '')).join(', ')})` : ''}${cs.length ? ` · ${cs.map(k => (k[2] === 'Y' ? 'amarilla' : k[2] === 'YY' ? 'segunda amarilla (expulsada)' : 'roja') + ' ' + k[0] + "'").join(', ')}` : ''}</p>`}
-    ${P ? `<div class="eyebrow">Temporada</div><div class="tiles fp"><div class="tile"><small>Convocada</small><b>${P[3]}</b></div><div class="tile"><small>Titular</small><b>${P[4]}</b></div><div class="tile"><small>Goles</small><b>${P[5]}${P[6] ? `<small> (${P[6]} p.)</small>` : ''}</b></div><div class="tile"><small>Tarjetas</small><b class="tcards">${IC.card('Y')}${P[8]}<span></span>${IC.card('R')}${P[9]}</b></div></div>${P[10] ? `<p class="small muted">Capitana en ${P[10]} partido${P[10] > 1 ? 's' : ''}.</p>` : ''}` : ''}
+    ${P ? `<div class="eyebrow">Temporada</div><div class="tiles fp"><div class="tile"><small>Convocada</small><b>${P[3]}</b></div><div class="tile"><small>Titular</small><b>${P[4]}</b></div><div class="tile"><small>Goles</small><b>${P[5]}${P[6] ? `<small> (${P[6]} p.)</small>` : ''}</b></div><div class="tile"><small>Tarjetas</small><b class="tcards">${IC.card('Y')}${P[8]}<span></span>${P[11] ? `${IC.card('YY')}${P[11]}<span></span>` : ''}${IC.card('R')}${P[9] - (P[11] || 0)}</b></div></div>${P[10] ? `<p class="small muted">Capitana en ${P[10]} partido${P[10] > 1 ? 's' : ''}.</p>` : ''}` : ''}
     ${full}`;
   root.innerHTML = `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div><div class="ph"><h3>Jugadora</h3><button class="x" data-act="close" aria-label="Cerrar">×</button></div><div class="pb">${body}</div></div>`;
 }
@@ -2435,20 +2435,24 @@ async function fedRefresh() {
       UI.fed = null; render();
       return fedNotify('Para consultar la federación al momento falta la clave de GitHub (Ajustes › App). Sin ella, los datos se ponen al día solos cada pocas horas.');
     }
-    const H = ghHead(tok); const t0 = Date.now(); const before = FFCV_SNAP;
+    const H = ghHead(tok); const before = FFCV_SNAP;
+    const nc = () => `&_=${Date.now()}`;
+    // última versión de los datos y última consulta antes de pedir la nueva
+    const lastSha = async () => { const r = await fetch(`${GH_API}/commits?path=data/ffcv/${team}.json&sha=main&per_page=1${nc()}`, { headers: H, cache: 'no-store' }); const j = r.ok ? await r.json() : []; return (j[0] || {}).sha || ''; };
+    const lastRun = async () => { const r = await fetch(`${GH_API}/actions/workflows/avisos.yml/runs?event=workflow_dispatch&per_page=1${nc()}`, { headers: H, cache: 'no-store' }); const j = r.ok ? await r.json() : {}; return (j.workflow_runs || [])[0] || null; };
+    const sha0 = await lastSha().catch(() => ''); const run0 = await lastRun().catch(() => null);
     const r = await fetch(`${GH_API}/actions/workflows/avisos.yml/dispatches`, { method: 'POST', headers: H, body: JSON.stringify({ ref: 'main', inputs: { team } }) });
     if (r.status === 401 || r.status === 403 || r.status === 404) throw { message: 'GitHub no acepta la clave (¿ha caducado o le falta el permiso de Actions?). Revísala en Ajustes › App.' };
     if (!r.ok) throw { message: `GitHub respondió ${r.status}.` };
-    let run = null;
-    for (let i = 0; i < 25 && !run; i++) {
-      await sleep(3000);
-      const j = await (await fetch(`${GH_API}/actions/workflows/avisos.yml/runs?event=workflow_dispatch&per_page=5`, { headers: H, cache: 'no-store' })).json().catch(() => ({}));
-      run = (j.workflow_runs || []).find(x => Date.parse(x.created_at) >= t0 - 20000) || null;
+    // se espera a que cambien los datos (la consulta los guarda al terminar); como mucho 5 minutos
+    let changed = false, doneAt = 0;
+    for (let i = 0; i < 60 && !changed; i++) {
+      await sleep(5000);
+      const sh = await lastSha().catch(() => ''); if (sh && sh !== sha0) { changed = true; break; }
+      const run = await lastRun().catch(() => null);
+      if (run && (!run0 || run.id !== run0.id) && run.status === 'completed') { if (!doneAt) doneAt = Date.now(); else if (Date.now() - doneAt > 20000) break; }
     }
-    if (!run) throw { message: 'GitHub no ha empezado la consulta. Prueba otra vez en un rato.' };
-    step('Leyendo resultados, actas y sanciones…');
-    for (let i = 0; i < 80 && run.status !== 'completed'; i++) { await sleep(4000); run = await (await fetch(`${GH_API}/actions/runs/${run.id}`, { headers: H, cache: 'no-store' })).json().catch(() => run); }
-    if (run.status !== 'completed') throw { message: 'La consulta está tardando más de lo normal. Los datos llegarán solos en unos minutos.' };
+    if (!changed && !doneAt) throw { message: 'La consulta está tardando más de lo normal. Los datos llegarán solos en unos minutos.' };
     step('Cargando los datos nuevos…');
     const raw = await fetch(`${GH_API}/contents/data/ffcv/${team}.json?ref=main`, { headers: { ...H, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
     if (!raw.ok) throw { message: `No se pudieron leer los datos nuevos (${raw.status}).` };
@@ -2680,7 +2684,7 @@ function fedStatsView() {
   if (S.ui.stab === 'scout') return `<section class="pad">${tabs}${scoutView()}</section>`;
   const cod = ourCod(); const team = FFCV_SNAP.teams.find(t => t.cod === cod) || { pl: [], es: [] };
   const t = standings('all').find(x => x.cod === cod) || {};
-  const P = team.pl.map(p => ({ n: nameFmt(p[0]), d: p[1], pos: p[2], pj: p[3], ti: p[4], g: p[5], pen: p[6], og: p[7], y: p[8], r: p[9], c: p[10] }));
+  const P = team.pl.map(p => ({ n: nameFmt(p[0]), d: p[1], pos: p[2], pj: p[3], ti: p[4], g: p[5], pen: p[6], og: p[7], y: p[8], r: p[9], c: p[10], dy: p[11] || 0 }));
   const sk = S.ui.fedSort || 'pj', dir = S.ui.fedDir || 1;
   const val = { n: p => p.n, d: p => +p.d || 0, pj: p => p.pj, ti: p => p.ti, g: p => p.g, y: p => p.y, r: p => p.r, c: p => p.c }[sk] || (p => p.pj);
   P.sort((a, b) => { const x = val(a), y = val(b); const c = typeof x === 'string' ? x.localeCompare(y, 'es') : x - y; return (c * (['n', 'd'].includes(sk) ? 1 : -1) * dir) || b.pj - a.pj || a.n.localeCompare(b.n, 'es'); });
@@ -3209,7 +3213,7 @@ function scoutView(forceCod = null, embedded = false, noRes = false) {
   const res = teamResults(cod);
   const pill = r => { const k = { G: 'w', E: 'd', P: 'l' }[r] || r; return `<i class="rpill ${k}">${{ w: 'V', d: 'E', l: 'D' }[k]}</i>`; };
   const esc_ = team.es.reduce((o, e) => (o[e] = (o[e] || 0) + 1, o), {}); const esTop = Object.entries(esc_).sort((a, b) => b[1] - a[1])[0];
-  const P = team.pl.map(p => ({ n: nameFmt(p[0]), d: p[1], pos: p[2], pj: p[3], ti: p[4], g: p[5], pen: p[6], og: p[7], y: p[8], r: p[9], c: p[10] }));
+  const P = team.pl.map(p => ({ n: nameFmt(p[0]), d: p[1], pos: p[2], pj: p[3], ti: p[4], g: p[5], pen: p[6], og: p[7], y: p[8], r: p[9], c: p[10], dy: p[11] || 0 }));
   const scorers = P.filter(p => p.g > 0).sort((a, b) => b.g - a.g || a.pj - b.pj);
   const cards = P.filter(p => p.y || p.r).sort((a, b) => (b.r * 3 + b.y) - (a.r * 3 + a.y));
   const eleven = [...P].sort((a, b) => b.ti - a.ti || b.pj - a.pj).slice(0, 11);
@@ -3239,7 +3243,7 @@ function scoutView(forceCod = null, embedded = false, noRes = false) {
   <div class="card"><div class="eyebrow">Goleadoras</div>
     ${scorers.length ? `<ul class="plist2">${scorers.slice(0, 8).map(p => row(p, `<span class="num">${p.g}${p.pen ? `<small> (${p.pen} pen.)</small>` : ''}</span><small class="muted">${p.pj} PJ</small>`)).join('')}</ul>` : '<p class="muted small">Ningún gol registrado en las actas.</p>'}</div>
   <div class="card"><div class="eyebrow">Tarjetas</div>
-    ${cards.length ? `<ul class="plist2">${cards.map(p => row(p, `${p.y ? `<span class="tc">${IC.card('Y')}${p.y}</span>` : ''}${p.r ? `<span class="tc">${IC.card('R')}${p.r}</span>` : ''}`)).join('')}</ul>` : '<p class="muted small">Sin tarjetas en las actas.</p>'}</div>
+    ${cards.length ? `<ul class="plist2">${cards.map(p => row(p, `${p.y ? `<span class="tc">${IC.card('Y')}${p.y}</span>` : ''}${p.dy ? `<span class="tc">${IC.card('YY')}${p.dy}</span>` : ''}${p.r - p.dy ? `<span class="tc">${IC.card('R')}${p.r - p.dy}</span>` : ''}`)).join('')}</ul>` : '<p class="muted small">Sin tarjetas en las actas.</p>'}</div>
   <div class="card"><div class="eyebrow">Once más habitual</div>
     <ul class="plist2">${eleven.map(p => row(p, `<small class="muted">${p.ti}/${res.length} titular</small>${p.c ? ' <i class="cap inl">C</i>' : ''}`)).join('')}</ul></div>
   ${cod === ourCod() ? '' : `<div class="card"><div class="eyebrow">Contra los mismos rivales</div>

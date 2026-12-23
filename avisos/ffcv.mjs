@@ -119,7 +119,7 @@ async function build({ t: T, c: C, g: G, team: APOLO }) {
       for (const k of sfx) { const v = f[k]; const list = Array.isArray(v) ? v.map(x => x && (x.nombre || x.nombre_tecnico || x.nombre_visible || '')) : [v];
         for (const n of list) { const nm = String(n || '').trim(); if (nm && !t.staff.includes(nm)) t.staff.push(nm); } }
       for (const j of f[`jugadores_equipo_${side}`] || []) {
-        const k = String(j.codjugador); const x = t.pl.get(k) || { name: j.nombre_jugador, d: '', pos: '', pj: 0, ti: 0, g: 0, pen: 0, og: 0, y: 0, r: 0, c: 0 };
+        const k = String(j.codjugador); const x = t.pl.get(k) || { name: j.nombre_jugador, d: '', pos: '', pj: 0, ti: 0, g: 0, pen: 0, og: 0, y: 0, r: 0, c: 0, dy: 0 };
         x.name = j.nombre_jugador || x.name; x.d = String(j.dorsal || x.d); x.pos = j.posicion_jugador_abreviatura || x.pos;
         x.pj++; if (String(j.titular) === '1') x.ti++; if (String(j.capitan) === '1') x.c++;
         t.pl.set(k, x);
@@ -129,9 +129,11 @@ async function build({ t: T, c: C, g: G, team: APOLO }) {
     for (const side of ['local', 'visitante']) {
       for (const g of f[`goles_equipo_${side}`] || []) { const x = find(g.codjugador); if (!x) continue; const tg = String(g.tipo_gol);
         if (tg === '102') x.og++; else { x.g++; if (tg === '101') x.pen++; } }
-      const yc = {};
-      for (const c of f[`tarjetas_equipo_${side}`] || []) { const x = find(c.codjugador); if (!x) continue;
-        if (String(c.codigo_tipo_amonestacion) === '100') { x.y++; if (String(c.segunda_amarilla) === '1' || (yc[c.codjugador] = (yc[c.codjugador] || 0) + 1) > 1) x.r++; } else x.r++; }
+      // amarillas: si en el partido ve dos (doble amarilla) no cuentan para el ciclo; cuenta la expulsión
+      const tc = f[`tarjetas_equipo_${side}`] || []; const yc = {}, dbl = new Set();
+      for (const c of tc) if (String(c.codigo_tipo_amonestacion) === '100') { yc[c.codjugador] = (yc[c.codjugador] || 0) + 1; if (String(c.segunda_amarilla) === '1' || yc[c.codjugador] > 1) dbl.add(String(c.codjugador)); }
+      for (const [cj, n] of Object.entries(yc)) { const x = find(cj); if (!x) continue; if (dbl.has(String(cj))) { x.r++; x.dy++; } else x.y += n; }
+      for (const c of tc) if (String(c.codigo_tipo_amonestacion) !== '100') { const x = find(c.codjugador); if (x) x.r++; }
     }
   }
   // actas de los partidos jugados (para la ficha de partido de la app): data/ffcv/actas/<codacta>.json
@@ -151,7 +153,7 @@ async function build({ t: T, c: C, g: G, team: APOLO }) {
   for (const [cod, t] of teams) {
     rows.push(['T', cod, t.name, t.es.join(',')]);
     for (const n of t.staff || []) rows.push(['E', cod, n]);
-    for (const x of t.pl.values()) rows.push(['P', cod, x.name, x.d, x.pos, x.pj, x.ti, x.g, x.pen, x.og, x.y, x.r, x.c]);
+    for (const x of t.pl.values()) rows.push(['P', cod, x.name, x.d, x.pos, x.pj, x.ti, x.g, x.pen, x.og, x.y, x.r, x.c, x.dy]);
   }
   // sanciones del comité
   const sf = await get(`api/filtros/sanciones_fechas_fetch.php?${qs}`);
