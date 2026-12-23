@@ -778,3 +778,5 @@ button.matchup.tappick:active { opacity: .6; }
 .score .t.us { opacity: 1; }
 
 .plink { cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+.morebtn { margin-top: 10px; }
+.hname .estado { color: var(--red); font-weight: 800; }

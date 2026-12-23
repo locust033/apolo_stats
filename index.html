@@ -798,6 +798,8 @@ button.matchup.tappick:active { opacity: .6; }
 .score .t.us { opacity: 1; }
 
 .plink { cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+.morebtn { margin-top: 10px; }
+.hname .estado { color: var(--red); font-weight: 800; }
 
 </style>
 </head>
@@ -2483,7 +2485,7 @@ async function ghCheck(tok) {
   const r = await fetch(`${GH_API}/actions/workflows/avisos.yml`, { headers: ghHead(tok), cache: 'no-store' }).catch(() => null);
   return !!(r && r.ok);
 }
-function navPush() { const st = S.ui.nav = S.ui.nav || []; st.push({ a: S.ui.acta || null, t: S.ui.clasTeam || null, y: window.scrollY }); if (st.length > 20) st.shift(); }
+function navPush() { const st = S.ui.nav = S.ui.nav || []; st.push({ a: S.ui.acta || null, t: S.ui.clasTeam || null, k: !!S.ui.clasCal, y: window.scrollY }); if (st.length > 20) st.shift(); }
 // ===== PARTIDOS SIN JUGAR O SUSPENDIDOS: información, campo, bajas y alineaciones probables =====
 // Partido de la jornada a partir de su acta: [jugado] de M, [por jugar o suspendido] de F
 function gameOf(c) {
@@ -2650,7 +2652,7 @@ function teamFixtures(cod) {
   }
   for (const x of FFCV_SNAP.fix || []) if (x[3] === cod || x[4] === cod) {
     const home = x[3] === cod; const opp = home ? x[6] : x[5];
-    out.push({ j: x[0], d: dmy(x[1]), hora: x[2], home, opp, oppCod: home ? x[4] : x[3], rest: /descansa/i.test(opp) || !(home ? x[4] : x[3]), campo: x[7] });
+    out.push({ j: x[0], d: dmy(x[1]), hora: x[2], home, opp, oppCod: home ? x[4] : x[3], rest: /descansa/i.test(opp) || !(home ? x[4] : x[3]), campo: x[7], st: x[9] });
   }
   return out.sort((a, b) => a.j - b.j);
 }
@@ -2658,15 +2660,21 @@ function clasTeamView(cod) {
   const st = standings('all'); const t = st.find(x => x.cod === cod) || {}; const name = t.name || (FFCV_SNAP.clas.find(c => c[1] === cod) || [])[2] || '';
   const tm = FFCV_SNAP.teams.find(x => x.cod === cod) || { es: [] }; const esC = tm.es.reduce((o, e) => (o[e] = (o[e] || 0) + 1, o), {}); const esTop = Object.entries(esC).sort((a, b) => b[1] - a[1])[0];
   const fx = teamFixtures(cod); const dayName = d => d ? ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3) : '';
-  const next = fx.find(x => !x.r && !x.rest);
-  const rows = fx.map(x => x.rest
+  const next = fx.find(x => !x.r && !x.rest && x.st !== '3');
+  const rowOf = x => x.rest
     ? `<div class="hrow rest"><span class="cj">J${x.j}</span><span class="crest none"><b>—</b></span><span class="hname">Descanso<small class="cap1">${dayName(x.d)}</small></span></div>`
-    : `<button class="hrow ${x.r} ${next && x === next ? 'next' : ''}" data-act="clasTeam" data-v="${esc(x.oppCod)}"><span class="cj">J${x.j}</span>${crestHtml(x.opp)}<span class="hname">${esc(title(x.opp))}<small><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i><span class="cap1">${dayName(x.d)}</span>${!x.r && x.hora ? ` · ${esc(x.hora)}` : ''}</small></span>${x.r ? `<b class="cres">${x.home ? `${x.gf}-${x.ga}` : `${x.ga}-${x.gf}`}</b>` : ''}</button>`).join('');
+    : `<button class="hrow ${x.r} ${next && x === next ? 'next' : ''}" data-act="clasTeam" data-v="${esc(x.oppCod)}"><span class="cj">J${x.j}</span>${crestHtml(x.opp)}<span class="hname">${esc(title(x.opp))}<small><i class="ha ${x.home ? 'h' : 'a'}">${x.home ? IC.home : IC.plane}</i><span class="cap1">${dayName(x.d)}</span>${x.st === '3' ? ' · <b class="estado">Suspendido</b>' : !x.r && x.hora ? ` · ${esc(x.hora)}` : ''}</small></span>${x.r ? `<b class="cres">${x.home ? `${x.gf}-${x.ga}` : `${x.ga}-${x.gf}`}</b>` : ''}</button>`;
+  // resumen: sus 4 últimos partidos jugados y el siguiente; el calendario entero, en su propia pantalla
+  const lastP = fx.filter(x => x.r).slice(-4); const list = S.ui.clasCal ? fx : [...lastP, next].filter(Boolean);
+  const rows = list.map(rowOf).join('');
+  if (S.ui.clasCal) return `<section class="pad"><div class="card teamhead"><div class="herorow">${crestHtml(name, 'big')}<div><b>${esc(title(name))}</b><span class="herometa">Calendario completo</span></div></div></div>
+    <div class="card hlist">${rows || '<p class="muted small">Sin partidos.</p>'}</div></section>`;
   return `<section class="pad">
     <div class="card teamhead"><div class="herorow">${crestHtml(name, 'big')}<div><b>${esc(title(name))}</b><span class="herometa">${t.pos ? `${t.pos}º · ${t.pts} puntos` : ''}${cod === ourCod() ? ' · tu equipo' : ''}</span></div></div>
       <div class="tiles"><div class="tile"><small>PJ</small><b>${t.pj ?? 0}</b></div><div class="tile"><small>V-E-D</small><b>${t.g ?? 0}-${t.e ?? 0}-${t.p ?? 0}</b></div><div class="tile"><small>Goles</small><b>${t.gf ?? 0}-${t.gc ?? 0}</b></div></div>
       ${t.form && t.form.length ? `<div class="sumline"><span class="muted small">Últimos 5</span>${t.form.map(formPill).join('')}<span class="sp"></span>${esTop ? `<span class="muted small">Sistema <b>${esc(esTop[0])}</b></span>` : ''}</div>` : ''}</div>
-    <div class="card hlist"><div class="eyebrow">Calendario y resultados</div>${rows || '<p class="muted small">Sin partidos.</p>'}</div>
+    <div class="card hlist"><div class="eyebrow">Últimos partidos${next ? ' y próximo rival' : ''}</div>${rows || '<p class="muted small">Sin partidos.</p>'}
+      <button class="btn ghost wide morebtn" data-act="teamCal">Ver calendario completo</button></div>
     <h3 class="h3 sect">Plantilla y estadísticas</h3>
     ${scoutView(cod, true, true)}</section>`;
 }
@@ -3858,15 +3866,16 @@ const ACT = {
   clasToggle() { if (S.ui.tab === 'clas') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = null; } persist(); render(); window.scrollTo(0, 0); },
   actaOpen(el) { navPush(); S.ui.acta = el.dataset.v; S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
   actaBack() { ACT.navBack(); },
-  navBack() { const st = S.ui.nav || []; const p = st.pop() || { a: null, t: null, y: 0 }; S.ui.nav = st; S.ui.acta = p.a; S.ui.clasTeam = p.t; persist(); render(); window.scrollTo(0, p.y || 0); },
-  navHome() { S.ui.nav = []; S.ui.acta = null; S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
+  teamCal() { navPush(); S.ui.clasCal = true; persist(); render(); window.scrollTo(0, 0); },
+  navBack() { const st = S.ui.nav || []; const p = st.pop() || { a: null, t: null, y: 0 }; S.ui.nav = st; S.ui.acta = p.a; S.ui.clasTeam = p.t; S.ui.clasCal = !!p.k; persist(); render(); window.scrollTo(0, p.y || 0); },
+  navHome() { S.ui.nav = []; S.ui.acta = null; S.ui.clasTeam = null; S.ui.clasCal = false; persist(); render(); window.scrollTo(0, 0); },
   fplayer(el) { openSheet({ type: 'fplayer', a: el.dataset.a, s: el.dataset.s, p: el.dataset.p, season: !!el.dataset.season }); },
   fplayerFull(el) { const key = el.dataset.key; closeSheet(); S.ui.tab = 'stats'; S.ui.stab = 'jugadoras'; persist(); render(); window.scrollTo(0, 0); openSheet({ type: 'pdetail', key }); },
   clasView(el) { S.ui.clasView = el.dataset.v; persist(); render(); },
   resJ(el) { S.ui.resJ = +el.dataset.v; persist(); render(); },
   clasMode(el) { S.ui.clasMode = el.dataset.v; persist(); render(); },
   clasSort(el) { const k = el.dataset.k; if (S.ui.clasSort === k) S.ui.clasDir = -(S.ui.clasDir || 1); else { S.ui.clasSort = k; S.ui.clasDir = 1; } persist(); render(); },
-  clasTeam(el) { if (!el.dataset.v) return; if (S.ui.tab === 'clas') navPush(); else S.ui.nav = []; S.ui.acta = null; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); window.scrollTo(0, 0); },
+  clasTeam(el) { if (!el.dataset.v) return; if (S.ui.tab === 'clas') navPush(); else S.ui.nav = []; S.ui.acta = null; S.ui.clasCal = false; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); window.scrollTo(0, 0); },
   clasBack() { ACT.navBack(); },
   goHome() {
     const go = () => { S.ui.home = true; S.ui.stepsOpen = false; UI.sync = null; persist(); render(); window.scrollTo(0, 0); };
@@ -3877,7 +3886,7 @@ const ACT = {
   startView(el) { S.settings.startView = el.dataset.v; persist(); render(); },
   calPickMonth() { openSheet({ type: 'calmonth' }); },
   calSetMonth(el) { S.ui.calMonth = el.dataset.v; UI.sheet = null; persist(); renderSheet(); render(); },
-  calRival(el) { UI.sheet = null; renderSheet(); S.ui.nav = []; S.ui.tab = 'clas'; S.ui.clasTeam = el.dataset.v; persist(); render(); window.scrollTo(0, 0); },
+  calRival(el) { UI.sheet = null; renderSheet(); S.ui.nav = []; S.ui.clasCal = false; S.ui.tab = 'clas'; S.ui.clasTeam = el.dataset.v; persist(); render(); window.scrollTo(0, 0); },
   fedSort(el) { const k = el.dataset.k; if (S.ui.fedSort === k) S.ui.fedDir = -(S.ui.fedDir || 1); else { S.ui.fedSort = k; S.ui.fedDir = 1; } persist(); render(); },
   fedConnect() { UI.addT = { q: '', sel: S.settings.ffcv, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer', convert: sid() }; render(); window.scrollTo(0, 0); },
   calDay(el) { openSheet({ type: 'calday', n: +el.dataset.n }); },
@@ -3894,7 +3903,7 @@ const ACT = {
   ghEdit() { UI.ghEdit = true; UI.ghMsg = ''; render(); },
   ghCancel() { UI.ghEdit = false; UI.ghMsg = ''; render(); },
   calMove(el) { const [y, mo] = (S.ui.calMonth || calStartMonth()).split('-').map(Number); const d = new Date(y, mo - 1 + (+el.dataset.v), 1); S.ui.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; persist(); render(); },
-  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') { S.ui.clasTeam = null; S.ui.acta = null; S.ui.nav = []; } S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
+  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') { S.ui.clasTeam = null; S.ui.acta = null; S.ui.nav = []; S.ui.clasCal = false; } S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
   step(el) { S.ui.step = el.dataset.v; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
   stepGo(el) { const i = STEPS.findIndex(([k]) => k === S.ui.step) + +el.dataset.v; if (i < 0 || i >= STEPS.length) return; S.ui.step = STEPS[i][0]; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
   stepsToggle() { S.ui.stepsOpen = !S.ui.stepsOpen; persist(); render(); },
