@@ -792,10 +792,18 @@ const IC = {
 // ===== VISTAS =====
 const STEPS = [['previa', 'Previa'], ['convocatoria', 'Convocatoria'], ['once', 'Once'], ['rival', 'Rival'], ['directo', 'Directo'], ['cierre', 'Cierre']];
 
+// La app es una «carcasa» fija: barra de arriba, contenido que se desplaza (<main>) y barra de abajo.
+// Así el iPhone no puede dejar las barras flotando a media pantalla al desplazarse.
+const scrollPos = () => { const m = document.getElementById('main'); return m ? m.scrollTop : 0; };
+const scrollToY = y => {
+  const m = document.getElementById('main'); if (!m) return; m.scrollTop = y || 0;
+  // si todavía no ha cargado todo (escudos…) la página es más corta: se reintenta un momento
+  if (y && m.scrollTop < y - 2) { let n = 0; const t = setInterval(() => { const e = document.getElementById('main'); if (!e || ++n > 12) return clearInterval(t); e.scrollTop = y; if (e.scrollTop >= y - 2) clearInterval(t); }, 60); }
+};
 function render() {
   if (UI.hold) return;
   const app = $('#app'); if (!app) return;
-  const y = window.scrollY;
+  const y = scrollPos();
   const m = cur();
   // el «APOLO vs RIVAL» solo en la pestaña Partido; en las demás, solo el nombre de la pestaña
   const home = S.ui.tab === 'match' && (S.ui.home || !m || fedOnly());
@@ -803,7 +811,7 @@ function render() {
   const clasT = (S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación';
   const head = home ? homeTop() : S.ui.tab === 'match' ? topbar(m) : sub ? `<header class="top"><button class="homebtn" data-act="navBack" aria-label="Volver atrás">${IC.back}</button><button class="matchup tappick" data-act="navHome" aria-label="Ir a ${clasT}"><span class="us">${clasT}</span></button>${calBtn()}</header>` : `<header class="top"><div class="matchup"><span class="us">${{ stats: 'Estadísticas', settings: 'Ajustes', cal: 'Calendario', clas: (S.ui.clasView || 'res') === 'res' ? 'Resultados' : 'Clasificación' }[S.ui.tab] || ''}</span></div>${calBtn()}</header>`;
   app.innerHTML = head + `<main id="main">${home ? homeView() : S.ui.tab === 'match' ? matchView(m) : S.ui.tab === 'stats' ? statsView() : S.ui.tab === 'cal' ? calView() : S.ui.tab === 'clas' ? clasView() : settingsView()}</main>` + navbar();
-  window.scrollTo(0, y);
+  scrollToY(y);
   // en las filas deslizables de botones, el elegido queda en el centro (al repintar se perdía la posición)
   for (const row of app.querySelectorAll('.chips.scroll')) {
     const on = row.querySelector('.chip.on'); if (!on) continue;
@@ -1150,7 +1158,7 @@ async function ghCheck(tok) {
   const r = await fetch(`${GH_API}/actions/workflows/avisos.yml`, { headers: ghHead(tok), cache: 'no-store' }).catch(() => null);
   return !!(r && r.ok);
 }
-function navPush() { const st = S.ui.nav = S.ui.nav || []; st.push({ a: S.ui.acta || null, t: S.ui.clasTeam || null, k: !!S.ui.clasCal, y: window.scrollY }); if (st.length > 20) st.shift(); }
+function navPush() { const st = S.ui.nav = S.ui.nav || []; st.push({ a: S.ui.acta || null, t: S.ui.clasTeam || null, k: !!S.ui.clasCal, y: scrollPos() }); if (st.length > 20) st.shift(); }
 // ===== PARTIDOS SIN JUGAR O SUSPENDIDOS: información, campo, bajas y alineaciones probables =====
 // Partido de la jornada a partir de su acta: [jugado] de M, [por jugar o suspendido] de F
 function gameOf(c) {
@@ -2527,35 +2535,35 @@ function renderSheet() {
 function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; }
 const ACT = {
   noop() {},
-  calToggle() { if (S.ui.tab === 'cal') S.ui.tab = S.ui.prevTab || 'match'; else { if (S.ui.tab !== 'cal') S.ui.prevTab = S.ui.tab; S.ui.tab = 'cal'; S.ui.calMonth = calStartMonth(); } persist(); render(); window.scrollTo(0, 0); },
-  clasToggle() { if (S.ui.tab === 'clas') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = null; } persist(); render(); window.scrollTo(0, 0); },
-  actaOpen(el) { navPush(); S.ui.acta = el.dataset.v; S.ui.clasTeam = null; persist(); render(); window.scrollTo(0, 0); },
+  calToggle() { if (S.ui.tab === 'cal') S.ui.tab = S.ui.prevTab || 'match'; else { if (S.ui.tab !== 'cal') S.ui.prevTab = S.ui.tab; S.ui.tab = 'cal'; S.ui.calMonth = calStartMonth(); } persist(); render(); scrollToY(0); },
+  clasToggle() { if (S.ui.tab === 'clas') S.ui.tab = S.ui.prevTab || 'match'; else { if (!['cal', 'clas'].includes(S.ui.tab)) S.ui.prevTab = S.ui.tab; S.ui.tab = 'clas'; S.ui.clasTeam = null; } persist(); render(); scrollToY(0); },
+  actaOpen(el) { navPush(); S.ui.acta = el.dataset.v; S.ui.clasTeam = null; persist(); render(); scrollToY(0); },
   actaBack() { ACT.navBack(); },
-  teamCal() { navPush(); S.ui.clasCal = true; persist(); render(); window.scrollTo(0, 0); },
-  navBack() { const st = S.ui.nav || []; const p = st.pop() || { a: null, t: null, y: 0 }; S.ui.nav = st; S.ui.acta = p.a; S.ui.clasTeam = p.t; S.ui.clasCal = !!p.k; persist(); render(); window.scrollTo(0, p.y || 0); },
-  navHome() { S.ui.nav = []; S.ui.acta = null; S.ui.clasTeam = null; S.ui.clasCal = false; persist(); render(); window.scrollTo(0, 0); },
+  teamCal() { navPush(); S.ui.clasCal = true; persist(); render(); scrollToY(0); },
+  navBack() { const st = S.ui.nav || []; const p = st.pop() || { a: null, t: null, y: 0 }; S.ui.nav = st; S.ui.acta = p.a; S.ui.clasTeam = p.t; S.ui.clasCal = !!p.k; persist(); render(); scrollToY(p.y || 0); },
+  navHome() { S.ui.nav = []; S.ui.acta = null; S.ui.clasTeam = null; S.ui.clasCal = false; persist(); render(); scrollToY(0); },
   fplayer(el) { openSheet({ type: 'fplayer', a: el.dataset.a, s: el.dataset.s, p: el.dataset.p, season: !!el.dataset.season }); },
-  fplayerFull(el) { const key = el.dataset.key; closeSheet(); S.ui.tab = 'stats'; S.ui.stab = 'jugadoras'; persist(); render(); window.scrollTo(0, 0); openSheet({ type: 'pdetail', key }); },
+  fplayerFull(el) { const key = el.dataset.key; closeSheet(); S.ui.tab = 'stats'; S.ui.stab = 'jugadoras'; persist(); render(); scrollToY(0); openSheet({ type: 'pdetail', key }); },
   clasView(el) { S.ui.clasView = el.dataset.v; persist(); render(); },
   resJ(el) { S.ui.resJ = +el.dataset.v; persist(); render(); },
   clasMode(el) { S.ui.clasMode = el.dataset.v; persist(); render(); },
   clasSort(el) { const k = el.dataset.k; if (S.ui.clasSort === k) S.ui.clasDir = -(S.ui.clasDir || 1); else { S.ui.clasSort = k; S.ui.clasDir = 1; } persist(); render(); },
-  clasTeam(el) { if (!el.dataset.v) return; if (S.ui.tab === 'clas') navPush(); else S.ui.nav = []; S.ui.acta = null; S.ui.clasCal = false; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); window.scrollTo(0, 0); },
+  clasTeam(el) { if (!el.dataset.v) return; if (S.ui.tab === 'clas') navPush(); else S.ui.nav = []; S.ui.acta = null; S.ui.clasCal = false; S.ui.clasTeam = el.dataset.v; S.ui.tab = 'clas'; persist(); render(); scrollToY(0); },
   clasBack() { ACT.navBack(); },
   goHome() {
-    const go = () => { S.ui.home = true; S.ui.stepsOpen = false; UI.sync = null; persist(); render(); window.scrollTo(0, 0); };
+    const go = () => { S.ui.home = true; S.ui.stepsOpen = false; UI.sync = null; persist(); render(); scrollToY(0); };
     const m = cur(); if (!m || !m.dirty) return go();
     UI.pendingSwitch = go; UI.pendingCtx = 'home'; openSheet({ type: 'unsaved', list: [m.title], ctx: 'home' });
   },
-  setTab(el) { S.ui.setTab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); },
+  setTab(el) { S.ui.setTab = el.dataset.v; persist(); render(); scrollToY(0); },
   startView(el) { S.settings.startView = el.dataset.v; persist(); render(); },
   calPickMonth() { openSheet({ type: 'calmonth' }); },
   calSetMonth(el) { S.ui.calMonth = el.dataset.v; UI.sheet = null; persist(); renderSheet(); render(); },
-  calRival(el) { UI.sheet = null; renderSheet(); S.ui.nav = []; S.ui.clasCal = false; S.ui.tab = 'clas'; S.ui.clasTeam = el.dataset.v; persist(); render(); window.scrollTo(0, 0); },
+  calRival(el) { UI.sheet = null; renderSheet(); S.ui.nav = []; S.ui.clasCal = false; S.ui.tab = 'clas'; S.ui.clasTeam = el.dataset.v; persist(); render(); scrollToY(0); },
   fedSort(el) { const k = el.dataset.k; if (S.ui.fedSort === k) S.ui.fedDir = -(S.ui.fedDir || 1); else { S.ui.fedSort = k; S.ui.fedDir = 1; } persist(); render(); },
-  fedConnect() { UI.addT = { q: '', sel: S.settings.ffcv, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer', convert: sid() }; render(); window.scrollTo(0, 0); },
+  fedConnect() { UI.addT = { q: '', sel: S.settings.ffcv, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer', convert: sid() }; render(); scrollToY(0); },
   calDay(el) { openSheet({ type: 'calday', n: +el.dataset.n }); },
-  calOpenJ(el) { UI.sheet = null; renderSheet(); S.ui.tab = 'match'; S.ui.home = false; UI.unlocked = {}; UI.editStats = {}; UI.rpEdit = null; S.ui.railOpen = false; UI.sync = null; openMatch(el.dataset.id); window.scrollTo(0, 0); },
+  calOpenJ(el) { UI.sheet = null; renderSheet(); S.ui.tab = 'match'; S.ui.home = false; UI.unlocked = {}; UI.editStats = {}; UI.rpEdit = null; S.ui.railOpen = false; UI.sync = null; openMatch(el.dataset.id); scrollToY(0); },
   calRefresh() { fedRefresh(); },
   async ghSave() {
     const v = str(($('#ghInput') || {}).value).trim(); if (!v) return;
@@ -2568,12 +2576,12 @@ const ACT = {
   ghEdit() { UI.ghEdit = true; UI.ghMsg = ''; render(); },
   ghCancel() { UI.ghEdit = false; UI.ghMsg = ''; render(); },
   calMove(el) { const [y, mo] = (S.ui.calMonth || calStartMonth()).split('-').map(Number); const d = new Date(y, mo - 1 + (+el.dataset.v), 1); S.ui.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; persist(); render(); },
-  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') { S.ui.clasTeam = null; S.ui.acta = null; S.ui.nav = []; S.ui.clasCal = false; } S.ui.tab = el.dataset.v; persist(); render(); window.scrollTo(0, 0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
-  step(el) { S.ui.step = el.dataset.v; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
-  stepGo(el) { const i = STEPS.findIndex(([k]) => k === S.ui.step) + +el.dataset.v; if (i < 0 || i >= STEPS.length) return; S.ui.step = STEPS[i][0]; S.ui.stepsOpen = false; persist(); render(); window.scrollTo(0, 0); },
+  tab(el) { if (el.dataset.st) S.ui.setTab = el.dataset.st; if (el.dataset.v === 'clas') { S.ui.clasTeam = null; S.ui.acta = null; S.ui.nav = []; S.ui.clasCal = false; } S.ui.tab = el.dataset.v; persist(); render(); scrollToY(0); if (S.ui.tab === 'stats' && ready() && Object.keys(S.stats.sums).length < S.sheets.length) loadStats(); },
+  step(el) { S.ui.step = el.dataset.v; S.ui.stepsOpen = false; persist(); render(); scrollToY(0); },
+  stepGo(el) { const i = STEPS.findIndex(([k]) => k === S.ui.step) + +el.dataset.v; if (i < 0 || i >= STEPS.length) return; S.ui.step = STEPS[i][0]; S.ui.stepsOpen = false; persist(); render(); scrollToY(0); },
   stepsToggle() { S.ui.stepsOpen = !S.ui.stepsOpen; persist(); render(); },
   stab(el) { S.ui.stab = el.dataset.v; persist(); render(); },
-  openJ(el) { if (el.dataset.go) { S.ui.tab = "match"; } S.ui.home = false; UI.unlocked = {}; UI.editStats = {}; UI.rpEdit = null; S.ui.railOpen = false; UI.sync = null; openMatch(el.dataset.id); window.scrollTo(0, 0); },
+  openJ(el) { if (el.dataset.go) { S.ui.tab = "match"; } S.ui.home = false; UI.unlocked = {}; UI.editStats = {}; UI.rpEdit = null; S.ui.railOpen = false; UI.sync = null; openMatch(el.dataset.id); scrollToY(0); },
   railToggle() { S.ui.railOpen = !S.ui.railOpen; persist(); render(); if (S.ui.railOpen) { const c = document.getElementById('j' + S.current); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); } },
   reloadJ() { openMatch(S.current, { reload: true }); },
   askReload() { openSheet({ type: 'confirm', title: 'Volver a cargar desde el Excel', text: 'Se perderá lo que hayas apuntado en este móvil para esta jornada y no esté guardado.', ok: 'Cargar desde el Excel', act: 'doReload' }); },
@@ -2584,7 +2592,7 @@ const ACT = {
   signin() { signIn(''); },
   askResetLive() { openSheet({ type: 'confirm', title: 'Reiniciar el directo', text: 'El reloj vuelve a 00:00 y se borran los goles, tarjetas y cambios apuntados en este directo. La convocatoria y el once se mantienen.', ok: 'Reiniciar', act: 'doResetLive' }); },
   doResetLive() { const m = cur(); m.clock = { phase: 'pre' }; m.events = []; m.ov = {}; m.imp = null; m.finalized = false; closeSheet(); touch(m); },
-  finalize() { const m = cur(); m.finalized = true; if (UI.editStats) delete UI.editStats[m.sheetId]; touch(m); window.scrollTo(0, 0); saveToSheet(m); },
+  finalize() { const m = cur(); m.finalized = true; if (UI.editStats) delete UI.editStats[m.sheetId]; touch(m); scrollToY(0); saveToSheet(m); },
   askWipeJ() {
     const m = cur();
     openSheet({ type: 'confirm', title: 'Borrar datos de la jornada',
@@ -2656,7 +2664,7 @@ const ACT = {
   teamPicker() { openSheet({ type: 'teampick' }); },
   teamPickGo(el) { const id = el.dataset.id; closeSheet(); if (!id || id === sid()) return; guardSwitch(() => activateProfile(id)); },
   teamPick(el) { const id = el.value; if (!id || id === sid()) return; guardSwitch(() => activateProfile(id)); },
-  addTeam() { UI.addT = { q: '', sel: null, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer' }; loadCatalog(); render(); window.scrollTo(0, 0); },
+  addTeam() { UI.addT = { q: '', sel: null, mode: 'new', link: '', busy: false, msg: '', half: 45, capMode: 'jer' }; loadCatalog(); render(); scrollToY(0); },
   addTeamCancel() { UI.addT = null; render(); },
   pickTeam(el) { const a = UI.addT; const c = CAT && CAT.comps.find(x => x.c === el.dataset.c); const g = c && c.groups.find(x => x.g === el.dataset.g); const t = g && g.teams.find(x => x[0] === el.dataset.team); if (!t) return; a.sel = { t: CAT.t, c: c.c, g: g.g, team: t[0], name: t[1], comp: c.n, grupo: g.n }; a.half = c.min && c.partes ? Math.round(c.min / c.partes) : 45; a.capMode = 'jer'; render(); },
   addTeamMode(el) { UI.addT.mode = el.dataset.v; render(); },
@@ -3037,20 +3045,4 @@ function start() {
 }
 start();
 
-// iPhone: al cerrar el teclado (o tras un desplazamiento rápido) Safari a veces deja la pantalla visible desplazada
-// respecto a la página y la barra de abajo se queda flotando a media pantalla. Se recoloca la barra de abajo y la de
-// arriba siguiendo la parte visible, y se obliga a Safari a recolocarse al salir de un campo de texto.
-(() => {
-  const vv = window.visualViewport; if (!vv) return;
-  const root = document.documentElement;
-  const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable); };
-  const fix = () => {
-    let dy = 0, top = 0;
-    if (Math.abs(vv.scale - 1) < 0.01 && !typing()) { top = Math.max(0, Math.round(vv.offsetTop)); dy = Math.round(vv.offsetTop + vv.height - window.innerHeight); if (Math.abs(dy) < 2) dy = 0; if (top < 2) top = 0; }
-    root.style.setProperty('--vvdy', dy + 'px'); root.style.setProperty('--vvtop', top + 'px');
-  };
-  vv.addEventListener('resize', fix); vv.addEventListener('scroll', fix); window.addEventListener('scroll', fix, { passive: true });
-  document.addEventListener('focusout', () => setTimeout(() => { window.scrollTo(window.scrollX, window.scrollY); fix(); }, 60));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(fix, 50); });
-  fix();
-})();
+

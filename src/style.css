@@ -781,8 +781,10 @@ button.matchup.tappick:active { opacity: .6; }
 .morebtn { margin-top: 10px; }
 .hname .estado { color: var(--red); font-weight: 800; }
 
-/* barras pegadas a la parte visible de la pantalla (ver el arreglo para iPhone al final de ui.js) */
-html, body { overscroll-behavior-y: none; }
-nav.bottom { transform: translateY(var(--vvdy, 0px)); }
-#toast { transform: translateY(var(--vvdy, 0px)); }
-.top { transform: translateY(var(--vvtop, 0px)); }
+/* carcasa fija: arriba la barra, en medio el contenido que se desplaza, abajo la barra de pestañas */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { padding-bottom: 0; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+#app > .top { position: relative; flex: none; }
+#app > main#main { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+#app > nav.bottom { position: relative; flex: none; }
