@@ -3036,3 +3036,21 @@ function start() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 start();
+
+// iPhone: al cerrar el teclado (o tras un desplazamiento rápido) Safari a veces deja la pantalla visible desplazada
+// respecto a la página y la barra de abajo se queda flotando a media pantalla. Se recoloca la barra de abajo y la de
+// arriba siguiendo la parte visible, y se obliga a Safari a recolocarse al salir de un campo de texto.
+(() => {
+  const vv = window.visualViewport; if (!vv) return;
+  const root = document.documentElement;
+  const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable); };
+  const fix = () => {
+    let dy = 0, top = 0;
+    if (Math.abs(vv.scale - 1) < 0.01 && !typing()) { top = Math.max(0, Math.round(vv.offsetTop)); dy = Math.round(vv.offsetTop + vv.height - window.innerHeight); if (Math.abs(dy) < 2) dy = 0; if (top < 2) top = 0; }
+    root.style.setProperty('--vvdy', dy + 'px'); root.style.setProperty('--vvtop', top + 'px');
+  };
+  vv.addEventListener('resize', fix); vv.addEventListener('scroll', fix); window.addEventListener('scroll', fix, { passive: true });
+  document.addEventListener('focusout', () => setTimeout(() => { window.scrollTo(window.scrollX, window.scrollY); fix(); }, 60));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(fix, 50); });
+  fix();
+})();
